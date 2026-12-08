@@ -69,7 +69,7 @@ def generate_script_and_prompts(candidates):
     - "scene2_prompt": English prompt for a second complementary 9:16 editorial illustration showing the broader impact in Maharashtra (NO text, modern illustration style)
     """
   resp = client.models.generate_content(
-      model="gemini-2.5-flash",
+      model="gemini-3.5-flash-lite",
       contents=prompt,
       config={"response_mime_type": "application/json"},
   )
