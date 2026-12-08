@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import json
+import math
 import os
 import subprocess
 import time
@@ -81,7 +82,7 @@ def generate_script_and_prompts(candidates):
       return json.loads(resp.text)
     except Exception as e:
       last_err = e
-      wait_secs = 5 * (2**attempt)  # 5s, 10s, 20s, 40s
+      wait_secs = 5 * (2**attempt)
       print(
           f"Gemini attempt {attempt + 1} failed ({e}). Retrying in {wait_secs}s..."
       )
@@ -90,13 +91,52 @@ def generate_script_and_prompts(candidates):
   raise last_err
 
 
-def download_ai_image(prompt_text, out_path):
+def create_fallback_visual(out_path, variant=1):
+  w, h = 1080, 1920
+  img = Image.new("RGB", (w, h), (15, 23, 42))
+  draw = ImageDraw.Draw(img)
+
+  for y in range(0, h, 4):
+    t = y / max(h - 1, 1)
+    if variant == 1:
+      r = int(15 + 25 * t)
+      g = int(23 + 35 * t)
+      b = int(42 + 58 * math.sin(t * math.pi))
+    else:
+      r = int(20 + 40 * math.sin(t * math.pi))
+      g = int(20 + 25 * t)
+      b = int(45 + 50 * (1 - t))
+    draw.rectangle([(0, y), (w, y + 3)], fill=(r, g, b))
+
+  accent = (225, 29, 72) if variant == 1 else (245, 158, 11)
+  draw.ellipse([(140, 420), (940, 1220)], outline=accent, width=4)
+  draw.ellipse([(260, 540), (820, 1100)], outline=(71, 85, 105), width=2)
+  draw.line([(0, 960), (w, 960)], fill=(51, 65, 85), width=2)
+  draw.line([(540, 260), (540, 1220)], fill=(51, 65, 85), width=2)
+
+  img.save(out_path, quality=92)
+
+
+def download_ai_image(prompt_text, out_path, variant=1):
   encoded = urllib.parse.quote(prompt_text)
   url = f"https://image.pollinations.ai/prompt/{encoded}?width=1080&height=1920&nologo=true&enhance=true"
-  r = requests.get(url, timeout=90)
-  r.raise_for_status()
-  with open(out_path, "wb") as f:
-    f.write(r.content)
+
+  for attempt in range(3):
+    try:
+      r = requests.get(url, timeout=60)
+      r.raise_for_status()
+      with open(out_path, "wb") as f:
+        f.write(r.content)
+      return
+    except Exception as e:
+      wait_secs = 4 * (2**attempt)
+      print(
+          f"Image download attempt {attempt + 1} failed ({e}). Retrying in {wait_secs}s..."
+      )
+      time.sleep(wait_secs)
+
+  print(f"Pollinations unavailable; generating fallback visual for {out_path}.")
+  create_fallback_visual(out_path, variant=variant)
 
 
 def overlay_card(bg_path, out_path, headline_mr):
@@ -266,25 +306,8 @@ def main():
     return
 
   plan = generate_script_and_prompts(candidates)
-  download_ai_image(plan["scene1_prompt"], "raw1.jpg")
-  download_ai_image(plan["scene2_prompt"], "raw2.jpg")
+  download_ai_image(plan["scene1_prompt"], "raw1.jpg", variant=1)
+  download_ai_image(plan["scene2_prompt"], "raw2.jpg", variant=2)
 
   overlay_card("raw1.jpg", "card1.jpg", plan["headline_card"])
-  overlay_card("raw2.jpg", "card2.jpg", plan["headline_card"])
-
-  asyncio.run(generate_voiceover(plan["narration_mr"], "voice.mp3"))
-  build_video("card1.jpg", "card2.jpg", "voice.mp3", "final_short.mp4")
-
-  desc = f"{plan['narration_mr']}\n\n#Maharashtra #MarathiNews #Shorts #Fatafat360\n(Editorial illustrations generated with AI)"
-
-  if dry_run:
-    print("DRY_RUN enabled: rendered final_short.mp4 without uploading.")
-    return
-
-  upload_to_youtube("final_short.mp4", plan["yt_title"], desc)
-  posted.append(plan["selected_id"])
-  save_posted(posted)
-
-
-if __name__ == "__main__":
-  main()
+  overlay_card("raw2.jpg", "card2
