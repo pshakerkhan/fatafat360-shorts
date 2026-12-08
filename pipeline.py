@@ -21,6 +21,18 @@ STATE_FILE = "state/posted_urls.json"
 FEEDS_FILE = "feeds.txt"
 FONT_FILE = "assets/NotoSansDevanagari-Bold.ttf"
 
+# Fatafat 360 Unified Broadcast Color Theme
+THEME = {
+    "bg_dark": (15, 23, 42),
+    "panel_dark": (12, 16, 24, 232),
+    "header_dark": (12, 16, 24, 225),
+    "accent_primary": (225, 29, 72),      # Crimson Red
+    "accent_secondary": (245, 158, 11),    # Warm Amber
+    "frame_border": (225, 29, 72, 180),
+    "text_primary": (255, 255, 255),
+    "text_muted": (226, 232, 240),
+}
+
 
 def load_posted():
   if os.path.exists(STATE_FILE):
@@ -36,7 +48,6 @@ def save_posted(posted_list):
 
 
 def extract_entry_image(entry):
-  # Check media_content / media_thumbnail / enclosures from RSS
   for attr in ("media_content", "media_thumbnail", "enclosures"):
     items = getattr(entry, attr, None) or []
     for item in items:
@@ -85,9 +96,9 @@ def generate_script_and_prompts(candidates):
     - "yt_title": catchy Marathi + English YouTube Shorts title under 85 chars including #Shorts #Maharashtra #Fatafat360
     - "headline_card": short 6-8 word punchy Marathi headline to display on the video card
     - "narration_mr": 45-55 word natural spoken Marathi script (approx 18-22 seconds) explaining: 1) What happened, 2) Why it matters to Maharashtra citizens, 3) What happens next. Do NOT copy publisher text verbatim.
-    - "scene1_prompt": English prompt for a dramatic 9:16 editorial photo/illustration representing the story (NO text, NO real politicians' faces, rich lighting, Maharashtra setting)
-    - "scene2_prompt": English prompt for a second complementary 9:16 editorial scene showing the broader impact across Maharashtra (NO text, rich lighting)
-    - "scene3_prompt": English prompt for a third visual angle showing citizens, infrastructure, or public impact in Maharashtra (NO text, rich lighting)
+    - "scene1_prompt": English prompt for a dramatic 9:16 editorial photo/illustration representing the story (NO text, NO real politicians' faces, dark slate and crimson newsroom lighting, Maharashtra setting)
+    - "scene2_prompt": English prompt for a second complementary 9:16 editorial scene showing the broader impact across Maharashtra (NO text, dark slate and warm amber/crimson lighting)
+    - "scene3_prompt": English prompt for a third visual angle showing citizens, infrastructure, or public impact in Maharashtra (NO text, cohesive newsroom color tone)
     """
 
   last_err = None
@@ -129,14 +140,14 @@ def try_download_image(url, out_path, timeout=45):
   return True
 
 
-def build_rich_photo_card(source_img_path, out_path, headline_mr, tag_text):
+def build_rich_photo_card(source_img_path, out_path, headline_mr, tag_text, accent_rgb):
   src = Image.open(source_img_path).convert("RGB")
 
-  # Full-bleed blurred atmospheric background so vertical 9:16 looks full and rich
-  bg = src.resize((1080, 1920)).filter(ImageFilter.GaussianBlur(radius=22))
-  bg = Image.blend(bg, Image.new("RGB", (1080, 1920), (10, 15, 28)), alpha=0.45)
+  # Full-bleed blurred background blended into the unified dark slate theme
+  bg = src.resize((1080, 1920)).filter(ImageFilter.GaussianBlur(radius=24))
+  theme_fill = Image.new("RGB", (1080, 1920), THEME["bg_dark"])
+  bg = Image.blend(bg, theme_fill, alpha=0.58)
 
-  # Center high-clarity focal photo card
   target_w = 1000
   aspect = src.height / max(src.width, 1)
   target_h = min(max(int(target_w * aspect), 520), 860)
@@ -146,21 +157,23 @@ def build_rich_photo_card(source_img_path, out_path, headline_mr, tag_text):
   overlay = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
   draw_ov = ImageDraw.Draw(overlay)
 
-  # Top header bar & bottom news card
-  draw_ov.rectangle([(0, 0), (1080, 220)], fill=(12, 16, 24, 225))
-  draw_ov.rectangle([(0, 40), (16, 180)], fill=(239, 68, 68, 255))
-
   hero_y = 260
-  draw_ov.rectangle(
-      [(36, hero_y - 4), (1044, hero_y + target_h + 4)],
-      fill=(255, 255, 255, 45),
-  )
-
   card_top = max(hero_y + target_h + 45, 1180)
   if card_top > 1360:
     card_top = 1240
-  draw_ov.rectangle([(0, card_top), (1080, 1820)], fill=(12, 16, 24, 235))
-  draw_ov.rectangle([(60, card_top), (1020, card_top + 12)], fill=(239, 68, 68, 255))
+
+  # Consistent top header, accent border, and bottom headline panel
+  draw_ov.rectangle([(0, 0), (1080, 220)], fill=THEME["header_dark"])
+  draw_ov.rectangle([(0, 40), (16, 180)], fill=(*accent_rgb, 255))
+  draw_ov.rectangle(
+      [(36, hero_y - 4), (1044, hero_y + target_h + 4)],
+      fill=(*accent_rgb, 140),
+  )
+  draw_ov.rectangle([(0, card_top), (1080, 1820)], fill=THEME["panel_dark"])
+  draw_ov.rectangle(
+      [(60, card_top), (1020, card_top + 12)],
+      fill=(*THEME["accent_primary"], 255),
+  )
 
   canvas = Image.alpha_composite(canvas, overlay).convert("RGB")
   canvas.paste(hero, (40, hero_y))
@@ -169,7 +182,7 @@ def build_rich_photo_card(source_img_path, out_path, headline_mr, tag_text):
   badge_font = ImageFont.truetype(FONT_FILE, 38)
   head_font = ImageFont.truetype(FONT_FILE, 62)
 
-  draw.text((60, 92), tag_text, font=badge_font, fill=(248, 113, 113))
+  draw.text((60, 92), tag_text, font=badge_font, fill=accent_rgb)
 
   words = headline_mr.split()
   lines, current = [], ""
@@ -185,7 +198,7 @@ def build_rich_photo_card(source_img_path, out_path, headline_mr, tag_text):
 
   y = card_top + 45
   for line in lines[:4]:
-    draw.text((60, y), line, font=head_font, fill=(255, 255, 255))
+    draw.text((60, y), line, font=head_font, fill=THEME["text_primary"])
     y += 84
 
   canvas.save(out_path, quality=95)
@@ -204,7 +217,6 @@ def prepare_scene_cards(plan, candidates):
     raw_file = f"raw_{idx}.jpg"
     loaded = False
 
-    # 1. Try Pollinations with retries
     encoded = urllib.parse.quote(p_text)
     poll_url = f"https://image.pollinations.ai/prompt/{encoded}?width=1080&height=1920&nologo=true&enhance=true"
     for attempt in range(2):
@@ -216,7 +228,6 @@ def prepare_scene_cards(plan, candidates):
         print(f"Pollinations scene {idx} attempt {attempt + 1} failed: {e}")
         time.sleep(3)
 
-    # 2. If Pollinations fails, use a real photo from the RSS feed if available
     if not loaded and rss_images:
       rss_url = rss_images[(idx - 1) % len(rss_images)]
       try:
@@ -226,7 +237,6 @@ def prepare_scene_cards(plan, candidates):
       except Exception as e:
         print(f"RSS photo download failed for scene {idx}: {e}")
 
-    # 3. Last resort: reuse an already downloaded image so we never render a blank/geometric card
     if not loaded and raw_paths:
       Image.open(raw_paths[-1]).convert("RGB").save(raw_file, quality=92)
       print(f"Reusing prior photo for scene {idx}.")
@@ -241,9 +251,20 @@ def prepare_scene_cards(plan, candidates):
       "FATAFAT 360  |  सविस्तर बातमी",
       "FATAFAT 360  |  महत्त्वाची माहिती",
   ]
+  accents = [
+      THEME["accent_primary"],
+      THEME["accent_secondary"],
+      THEME["accent_primary"],
+  ]
   for idx, r_path in enumerate(raw_paths):
     c_path = f"card_{idx + 1}.jpg"
-    build_rich_photo_card(r_path, c_path, plan["headline_card"], tags[idx % len(tags)])
+    build_rich_photo_card(
+        r_path,
+        c_path,
+        plan["headline_card"],
+        tags[idx % len(tags)],
+        accents[idx % len(accents)],
+    )
     card_paths.append(c_path)
 
   return card_paths
@@ -268,144 +289,4 @@ def generate_voiceover(text_mr, out_mp3):
       time.sleep(3)
 
   print("Falling back to gTTS for Marathi narration...")
-  tts = gTTS(text=text_mr, lang="mr", slow=False)
-  tts.save(out_mp3)
-
-
-def build_video(card_paths, voice_mp3, out_mp4):
-  probe = (
-      subprocess.check_output([
-          "ffprobe",
-          "-v",
-          "error",
-          "-show_entries",
-          "format=duration",
-          "-of",
-          "default=noprint_wrappers=1:nokey=1",
-          voice_mp3,
-      ])
-      .decode()
-      .strip()
-  )
-  total_dur = max(float(probe) + 1.0, 12.0)
-  n_clips = len(card_paths)
-  clip_dur = total_dur / n_clips
-  frames = max(int(clip_dur * 30), 30)
-
-  inputs = []
-  filters = []
-  concat_inputs = ""
-
-  for i, c_path in enumerate(card_paths):
-    inputs.extend(["-loop", "1", "-t", str(clip_dur), "-i", c_path])
-    # Smooth slow zoom + subtle horizontal pan per scene
-    if i % 2 == 0:
-      expr = f"scale=1160:2064,zoompan=z='min(zoom+0.0012,1.10)':x='iw/2-(iw/zoom/2)+sin(on/25)*18':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30[v{i}]"
-    else:
-      expr = f"scale=1160:2064,zoompan=z='min(zoom+0.0012,1.10)':x='iw/2-(iw/zoom/2)-sin(on/25)*18':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30[v{i}]"
-    filters.append(expr)
-    concat_inputs += f"[v{i}]"
-
-  voice_idx = len(card_paths)
-  inputs.extend(["-i", voice_mp3])
-  filters.append(f"{concat_inputs}concat=n={n_clips}:v=1:a=0[v]")
-  filters.append(f"[{voice_idx}:a]volume=1.25[a]")
-
-  cmd = [
-      "ffmpeg",
-      "-y",
-      *inputs,
-      "-filter_complex",
-      ";".join(filters),
-      "-map",
-      "[v]",
-      "-map",
-      "[a]",
-      "-c:v",
-      "libx264",
-      "-pix_fmt",
-      "yuv420p",
-      "-r",
-      "30",
-      "-c:a",
-      "aac",
-      "-b:a",
-      "192k",
-      "-shortest",
-      out_mp4,
-  ]
-  subprocess.run(cmd, check=True)
-
-
-def upload_to_youtube(video_path, title, description):
-  creds = Credentials(
-      token=None,
-      refresh_token=os.environ["YT_REFRESH_TOKEN"],
-      token_uri="https://oauth2.googleapis.com/token",
-      client_id=os.environ["YT_CLIENT_ID"],
-      client_secret=os.environ["YT_CLIENT_SECRET"],
-      scopes=["https://www.googleapis.com/auth/youtube.upload"],
-  )
-  youtube = build("youtube", "v3", credentials=creds)
-  body = {
-      "snippet": {
-          "title": title[:98],
-          "description": description,
-          "tags": [
-              "Maharashtra",
-              "MarathiNews",
-              "Shorts",
-              "Fatafat360",
-              "BreakingNews",
-          ],
-          "categoryId": "25",
-      },
-      "status": {
-          "privacyStatus": "public",
-          "selfDeclaredMadeForKids": False,
-      },
-      "paidProductPlacementDetails": {
-          "hasPaidProductPlacement": False,
-      },
-  }
-  media = MediaFileUpload(
-      video_path, chunksize=-1, resumable=True, mimetype="video/mp4"
-  )
-  req = youtube.videos().insert(
-      part="snippet,status,paidProductPlacementDetails",
-      body=body,
-      media_body=media,
-  )
-  resp = req.execute()
-  print("Uploaded Short ID:", resp["id"])
-
-
-def main():
-  dry_run = os.environ.get("DRY_RUN", "false").lower() == "true"
-  posted = load_posted()
-  candidates = fetch_fresh_story(set(posted))
-  if not candidates:
-    print("No new stories found.")
-    return
-
-  plan = generate_script_and_prompts(candidates)
-  card_paths = prepare_scene_cards(plan, candidates)
-  generate_voiceover(plan["narration_mr"], "voice.mp3")
-  build_video(card_paths, "voice.mp3", "final_short.mp4")
-
-  desc = (
-      f"{plan['narration_mr']}\n\n"
-      "#Maharashtra #MarathiNews #Shorts #Fatafat360"
-  )
-
-  if dry_run:
-    print("DRY_RUN enabled: rendered final_short.mp4 without uploading.")
-    return
-
-  upload_to_youtube("final_short.mp4", plan["yt_title"], desc)
-  posted.append(plan["selected_id"])
-  save_posted(posted)
-
-
-if __name__ == "__main__":
-  main()
+  tts = gTTS(text=text
