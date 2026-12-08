@@ -289,4 +289,143 @@ def generate_voiceover(text_mr, out_mp3):
       time.sleep(3)
 
   print("Falling back to gTTS for Marathi narration...")
-  tts = gTTS(text=text
+  tts = gTTS(text=text_mr, lang="mr", slow=False)
+  tts.save(out_mp3)
+
+
+def build_video(card_paths, voice_mp3, out_mp4):
+  probe = (
+      subprocess.check_output([
+          "ffprobe",
+          "-v",
+          "error",
+          "-show_entries",
+          "format=duration",
+          "-of",
+          "default=noprint_wrappers=1:nokey=1",
+          voice_mp3,
+      ])
+      .decode()
+      .strip()
+  )
+  total_dur = max(float(probe) + 1.0, 12.0)
+  n_clips = len(card_paths)
+  clip_dur = total_dur / n_clips
+  frames = max(int(clip_dur * 30), 30)
+
+  inputs = []
+  filters = []
+  concat_inputs = ""
+
+  for i, c_path in enumerate(card_paths):
+    inputs.extend(["-loop", "1", "-t", str(clip_dur), "-i", c_path])
+    if i % 2 == 0:
+      expr = f"scale=1160:2064,zoompan=z='min(zoom+0.0012,1.10)':x='iw/2-(iw/zoom/2)+sin(on/25)*18':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30[v{i}]"
+    else:
+      expr = f"scale=1160:2064,zoompan=z='min(zoom+0.0012,1.10)':x='iw/2-(iw/zoom/2)-sin(on/25)*18':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30[v{i}]"
+    filters.append(expr)
+    concat_inputs += f"[v{i}]"
+
+  voice_idx = len(card_paths)
+  inputs.extend(["-i", voice_mp3])
+  filters.append(f"{concat_inputs}concat=n={n_clips}:v=1:a=0[v]")
+  filters.append(f"[{voice_idx}:a]volume=1.25[a]")
+
+  cmd = [
+      "ffmpeg",
+      "-y",
+      *inputs,
+      "-filter_complex",
+      ";".join(filters),
+      "-map",
+      "[v]",
+      "-map",
+      "[a]",
+      "-c:v",
+      "libx264",
+      "-pix_fmt",
+      "yuv420p",
+      "-r",
+      "30",
+      "-c:a",
+      "aac",
+      "-b:a",
+      "192k",
+      "-shortest",
+      out_mp4,
+  ]
+  subprocess.run(cmd, check=True)
+
+
+def upload_to_youtube(video_path, title, description):
+  creds = Credentials(
+      token=None,
+      refresh_token=os.environ["YT_REFRESH_TOKEN"],
+      token_uri="https://oauth2.googleapis.com/token",
+      client_id=os.environ["YT_CLIENT_ID"],
+      client_secret=os.environ["YT_CLIENT_SECRET"],
+      scopes=["https://www.googleapis.com/auth/youtube.upload"],
+  )
+  youtube = build("youtube", "v3", credentials=creds)
+  body = {
+      "snippet": {
+          "title": title[:98],
+          "description": description,
+          "tags": [
+              "Maharashtra",
+              "MarathiNews",
+              "Shorts",
+              "Fatafat360",
+              "BreakingNews",
+          ],
+          "categoryId": "25",
+      },
+      "status": {
+          "privacyStatus": "public",
+          "selfDeclaredMadeForKids": False,
+      },
+      "paidProductPlacementDetails": {
+          "hasPaidProductPlacement": False,
+      },
+  }
+  media = MediaFileUpload(
+      video_path, chunksize=-1, resumable=True, mimetype="video/mp4"
+  )
+  req = youtube.videos().insert(
+      part="snippet,status,paidProductPlacementDetails",
+      body=body,
+      media_body=media,
+  )
+  resp = req.execute()
+  print("Uploaded Short ID:", resp["id"])
+
+
+def main():
+  dry_run = os.environ.get("DRY_RUN", "false").lower() == "true"
+  posted = load_posted()
+  candidates = fetch_fresh_story(set(posted))
+  if not candidates:
+    print("No new stories found.")
+    return
+
+  plan = generate_script_and_prompts(candidates)
+  card_paths = prepare_scene_cards(plan, candidates)
+  generate_voiceover(plan["narration_mr"], "voice.mp3")
+  build_video(card_paths, "voice.mp3", "final_short.mp4")
+
+  desc = (
+      f"{plan['narration_mr']}\n\n"
+      "#Maharashtra #MarathiNews #Shorts #Fatafat360"
+  )
+
+  if dry_run:
+    print("DRY_RUN enabled: rendered final_short.mp4 without uploading.")
+    return
+
+  upload_to_youtube("final_short.mp4", plan["yt_title"], desc)
+  posted.append(plan["selected_id"])
+  save_posted(posted)
+
+
+if __name__ == "__main__":
+  main()
