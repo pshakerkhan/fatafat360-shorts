@@ -22,7 +22,7 @@ FEEDS_FILE = "feeds.txt"
 FONT_FILE = "assets/NotoSansDevanagari-Bold.ttf"
 LOGO_FILE = "assets/logo.png"
 
-# Permanent Fatafat 360 Broadcast Color Theme (inspired by your 3 reference cards)
+# Permanent Fatafat 360 Broadcast Color Theme
 THEME = {
     "outer_crimson": (185, 28, 28),      # #B91C1C rich newsroom crimson
     "top_bar": (127, 29, 29, 235),       # Deep crimson top header bar
@@ -274,10 +274,21 @@ def build_fallback_logo_badge():
   """Creates a clean FATAFAT 360 logo badge if assets/logo.png is not yet uploaded."""
   badge = Image.new("RGBA", (240, 76), (255, 255, 255, 245))
   d = ImageDraw.Draw(badge)
-  d.rounded_rectangle([(0, 0), (239, 75)], radius=16, fill=(255, 255, 255, 250), outline=(220, 38, 38, 255), width=3)
-  # Speed chevrons
-  d.polygon([(14, 18), (38, 38), (14, 58), (23, 58), (47, 38), (23, 18)], fill=(220, 38, 38, 255))
-  d.polygon([(31, 18), (55, 38), (31, 58), (40, 58), (64, 38), (40, 18)], fill=(217, 119, 6, 255))
+  d.rounded_rectangle(
+      [(0, 0), (239, 75)],
+      radius=16,
+      fill=(255, 255, 255, 250),
+      outline=(220, 38, 38, 255),
+      width=3,
+  )
+  d.polygon(
+      [(14, 18), (38, 38), (14, 58), (23, 58), (47, 38), (23, 18)],
+      fill=(220, 38, 38, 255),
+  )
+  d.polygon(
+      [(31, 18), (55, 38), (31, 58), (40, 58), (64, 38), (40, 18)],
+      fill=(217, 119, 6, 255),
+  )
   try:
     f_main = ImageFont.truetype(FONT_FILE, 24)
   except Exception:
@@ -317,9 +328,29 @@ def wrap_text(draw, text, font, max_width):
   return lines
 
 
-def build_split_card(source_img_path, out_path, headline_mr, bullet_points, tag_text, accent_rgb):
+def build_emergency_fallback_raw(out_path):
+  img = Image.new("RGB", (1080, 960), THEME["outer_crimson"])
+  draw = ImageDraw.Draw(img)
+  draw.rounded_rectangle(
+      [(60, 120), (1020, 840)], radius=24, fill=THEME["white_card"]
+  )
+  try:
+    f = ImageFont.truetype(FONT_FILE, 52)
+  except Exception:
+    f = ImageFont.load_default()
+  lines = wrap_text(draw, "FATAFAT 360 | मराठी बातमी", f, 860)
+  y = 410
+  for line in lines[:2]:
+    draw.text((110, y), line, font=f, fill=THEME["ink_dark"])
+    y += 72
+  img.save(out_path, format="JPEG", quality=93)
+
+
+def build_split_card(
+    source_img_path, out_path, headline_mr, bullet_points, tag_text, accent_rgb
+):
   """
-  Permanent Fatafat 360 1080x1920 Layout (inspired by the 3 reference cards):
+  Permanent Fatafat 360 1080x1920 Layout:
   - Top Header Bar (0..130): Sector/Update pill + Fatafat 360 logo in top-right
   - Framed News Photo (150..940): Crisp rounded photo frame over crimson ground
   - Overlapping White Editorial Card (910..1835): Bold headline + 3 bullet points
@@ -336,26 +367,23 @@ def build_split_card(source_img_path, out_path, headline_mr, bullet_points, tag_
   overlay = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
   draw_ov = ImageDraw.Draw(overlay)
 
-  # Top header strip
   draw_ov.rectangle([(0, 0), (1080, 130)], fill=THEME["top_bar"])
-
-  # White border behind framed photo
-  draw_ov.rounded_rectangle([(40, 146), (1040, 944)], radius=24, fill=(255, 255, 255, 255))
-
-  # Main white editorial card overlapping bottom edge of photo
-  draw_ov.rounded_rectangle([(40, 912), (1040, 1835)], radius=28, fill=(*THEME["white_card"], 255))
-
-  # Inner soft tint block for bullet takeaways
-  draw_ov.rounded_rectangle([(72, 1265), (1008, 1795)], radius=20, fill=(*THEME["bullet_box"], 255))
+  draw_ov.rounded_rectangle(
+      [(40, 146), (1040, 944)], radius=24, fill=(255, 255, 255, 255)
+  )
+  draw_ov.rounded_rectangle(
+      [(40, 912), (1040, 1835)], radius=28, fill=(*THEME["white_card"], 255)
+  )
+  draw_ov.rounded_rectangle(
+      [(72, 1265), (1008, 1795)], radius=20, fill=(*THEME["bullet_box"], 255)
+  )
 
   canvas = Image.alpha_composite(canvas, overlay)
 
-  # Paste crisp photo inside the frame
   framed_rgb = Image.new("RGB", (988, 790), THEME["white_card"])
   framed_rgb.paste(photo_box, (0, 0))
   canvas.paste(framed_rgb.convert("RGBA"), (46, 152))
 
-  # Paste channel logo
   canvas = paste_channel_logo(canvas)
 
   rgb_canvas = canvas.convert("RGB")
@@ -365,23 +393,21 @@ def build_split_card(source_img_path, out_path, headline_mr, bullet_points, tag_
   head_font = ImageFont.truetype(FONT_FILE, 54)
   bullet_font = ImageFont.truetype(FONT_FILE, 39)
 
-  # Top-left pill badge
   pill_w = min(int(draw.textlength(tag_text, font=badge_font)) + 40, 740)
-  draw.rounded_rectangle([(36, 30), (36 + pill_w, 98)], radius=14, fill=accent_rgb)
+  draw.rounded_rectangle(
+      [(36, 30), (36 + pill_w, 98)], radius=14, fill=accent_rgb
+  )
   draw.text((56, 44), tag_text, font=badge_font, fill=THEME["ink_light"])
 
-  # Headline inside white card
   y = 945
   head_lines = wrap_text(draw, headline_mr, head_font, 910)
   for line in head_lines[:3]:
     draw.text((76, y), line, font=head_font, fill=THEME["ink_dark"])
     y += 72
 
-  # Accent bar above bullet points
   y = max(y + 10, 1215)
   draw.rectangle([(76, y), (310, y + 8)], fill=accent_rgb)
 
-  # 3 Bullet points inside tinted box
   by = 1295
   points = [p.strip() for p in (bullet_points or []) if p and p.strip()][:3]
   for pt in points:
@@ -440,7 +466,9 @@ def prepare_scene_cards(plan, candidates):
     loaded = False
 
     if idx - 1 < len(downloaded_real):
-      Image.open(downloaded_real[idx - 1]).convert("RGB").save(raw_file, quality=93)
+      Image.open(downloaded_real[idx - 1]).convert("RGB").save(
+          raw_file, quality=93
+      )
       loaded = True
 
     if not loaded:
@@ -466,6 +494,11 @@ def prepare_scene_cards(plan, candidates):
 
     if not loaded and raw_paths:
       Image.open(raw_paths[-1]).convert("RGB").save(raw_file, quality=93)
+      loaded = True
+
+    if not loaded and idx == 1:
+      build_emergency_fallback_raw(raw_file)
+      print("Using emergency local fallback card for scene 1.")
       loaded = True
 
     if loaded:
@@ -513,7 +546,9 @@ def generate_voiceover(text_mr, out_mp3):
     try:
       asyncio.run(_edge_tts_male(text_mr, out_mp3))
       if os.path.exists(out_mp3) and os.path.getsize(out_mp3) > 500:
-        print("Generated Marathi male voiceover via Edge TTS (mr-IN-ManoharNeural).")
+        print(
+            "Generated Marathi male voiceover via Edge TTS (mr-IN-ManoharNeural)."
+        )
         return
     except Exception as e:
       print(f"Edge TTS attempt {attempt + 1} failed ({e}).")
@@ -525,6 +560,9 @@ def generate_voiceover(text_mr, out_mp3):
 
 
 def build_video(card_paths, voice_mp3, out_mp4):
+  if not card_paths:
+    raise RuntimeError("No card images generated; cannot build video.")
+
   probe = (
       subprocess.check_output([
           "ffprobe",
@@ -558,7 +596,6 @@ def build_video(card_paths, voice_mp3, out_mp4):
   inputs.extend(["-i", voice_mp3])
   filters.append(f"{concat_inputs}concat=n={n_clips}:v=1:a=0[v]")
   filters.append(f"[{voice_idx}:a]volume=1.25[a]")
-
   cmd = [
       "ffmpeg",
       "-y",
