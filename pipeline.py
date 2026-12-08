@@ -310,4 +310,21 @@ def main():
   download_ai_image(plan["scene2_prompt"], "raw2.jpg", variant=2)
 
   overlay_card("raw1.jpg", "card1.jpg", plan["headline_card"])
-  overlay_card("raw2.jpg", "card2
+  overlay_card("raw2.jpg", "card2.jpg", plan["headline_card"])
+
+  asyncio.run(generate_voiceover(plan["narration_mr"], "voice.mp3"))
+  build_video("card1.jpg", "card2.jpg", "voice.mp3", "final_short.mp4")
+
+  desc = f"{plan['narration_mr']}\n\n#Maharashtra #MarathiNews #Shorts #Fatafat360\n(Editorial illustrations generated with AI)"
+
+  if dry_run:
+    print("DRY_RUN enabled: rendered final_short.mp4 without uploading.")
+    return
+
+  upload_to_youtube("final_short.mp4", plan["yt_title"], desc)
+  posted.append(plan["selected_id"])
+  save_posted(posted)
+
+
+if __name__ == "__main__":
+  main()
