@@ -14,7 +14,7 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 from gtts import gTTS
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageStat
 import requests
 
 STATE_FILE = "state/posted_urls.json"
@@ -242,6 +242,12 @@ def generate_script_and_prompts(candidates, recent_records):
   raise last_err
 
 
+def is_image_blank_or_flat(img):
+  stat = ImageStat.Stat(img.convert("RGB"))
+  avg_stddev = sum(stat.stddev) / 3.0
+  return avg_stddev < 8.0
+
+
 def try_download_image(url, out_path, timeout=30):
   if not is_plausible_news_image(url):
     return False
@@ -265,6 +271,8 @@ def try_download_image(url, out_path, timeout=30):
   ratio = max(w / max(h, 1), h / max(w, 1))
   if ratio > 3.5:
     raise ValueError(f"Image aspect ratio too extreme ({w}x{h})")
+  if is_image_blank_or_flat(img):
+    raise ValueError("Image appears blank or near-uniform color")
 
   img.save(out_path, format="JPEG", quality=93)
   return True
@@ -328,21 +336,38 @@ def wrap_text(draw, text, font, max_width):
   return lines
 
 
-def build_emergency_fallback_raw(out_path):
-  img = Image.new("RGB", (1080, 960), THEME["outer_crimson"])
+def build_emergency_fallback_raw(out_path, sector_text="मराठी बातमी", scene_idx=1):
+  """Rich non-blank newsroom visual card when remote photos are unavailable."""
+  img = Image.new("RGB", (1080, 960), (153, 27, 27))
   draw = ImageDraw.Draw(img)
+  for y in range(0, 960, 48):
+    draw.line([(0, y), (1080, y)], fill=(185, 28, 28), width=2)
   draw.rounded_rectangle(
-      [(60, 120), (1020, 840)], radius=24, fill=THEME["white_card"]
+      [(70, 150), (1010, 810)],
+      radius=28,
+      fill=(255, 255, 255),
+      outline=(245, 158, 11),
+      width=8,
+  )
+  draw.rounded_rectangle(
+      [(115, 205), (430, 275)],
+      radius=14,
+      fill=(220, 38, 38),
   )
   try:
-    f = ImageFont.truetype(FONT_FILE, 52)
+    f_tag = ImageFont.truetype(FONT_FILE, 34)
+    f_main = ImageFont.truetype(FONT_FILE, 58)
+    f_sub = ImageFont.truetype(FONT_FILE, 38)
   except Exception:
-    f = ImageFont.load_default()
-  lines = wrap_text(draw, "FATAFAT 360 | मराठी बातमी", f, 860)
-  y = 410
-  for line in lines[:2]:
-    draw.text((110, y), line, font=f, fill=THEME["ink_dark"])
-    y += 72
+    f_tag = f_main = f_sub = ImageFont.load_default()
+
+  draw.text((140, 220), f"FATAFAT 360 • {scene_idx}", font=f_tag, fill=(255, 255, 255))
+  lines = wrap_text(draw, f"{sector_text} — विशेष वृत्त", f_main, 820)
+  y = 340
+  for line in lines[:3]:
+    draw.text((120, y), line, font=f_main, fill=(17, 24, 39))
+    y += 78
+  draw.text((120, 660), "महाराष्ट्र व देश-विदेशातील महत्त्वाच्या घडामोडी", font=f_sub, fill=(185, 28, 28))
   img.save(out_path, format="JPEG", quality=93)
 
 
@@ -356,6 +381,10 @@ def build_split_card(
   - Overlapping White Editorial Card (910..1835): Bold headline + 3 bullet points
   """
   src = Image.open(source_img_path).convert("RGB")
+  if is_image_blank_or_flat(src):
+    build_emergency_fallback_raw(source_img_path, tag_text, 1)
+    src = Image.open(source_img_path).convert("RGB")
+
   photo_box = ImageOps.fit(
       src,
       (988, 790),
@@ -428,6 +457,7 @@ def build_split_card(
 def prepare_scene_cards(plan, candidates):
   selected_id = plan.get("selected_id")
   selected_item = next((c for c in candidates if c["id"] == selected_id), None)
+  sector = (plan.get("sector_mr") or "मराठी बातमी").strip()
 
   real_article_urls = []
   if selected_item:
@@ -496,15 +526,14 @@ def prepare_scene_cards(plan, candidates):
       Image.open(raw_paths[-1]).convert("RGB").save(raw_file, quality=93)
       loaded = True
 
-    if not loaded and idx == 1:
-      build_emergency_fallback_raw(raw_file)
-      print("Using emergency local fallback card for scene 1.")
+    if not loaded:
+      build_emergency_fallback_raw(raw_file, sector, idx)
+      print(f"Using emergency newsroom graphic for scene {idx}.")
       loaded = True
 
     if loaded:
       raw_paths.append(raw_file)
 
-  sector = (plan.get("sector_mr") or "मराठी बातमी").strip()
   is_update = bool(plan.get("is_update"))
   suffix = "अपडेट" if is_update else "रिपोर्ट"
   tags = [
@@ -596,6 +625,7 @@ def build_video(card_paths, voice_mp3, out_mp4):
   inputs.extend(["-i", voice_mp3])
   filters.append(f"{concat_inputs}concat=n={n_clips}:v=1:a=0[v]")
   filters.append(f"[{voice_idx}:a]volume=1.25[a]")
+
   cmd = [
       "ffmpeg",
       "-y",
