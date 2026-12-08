@@ -2,3 +2,24 @@ https://marathi.abplive.com/news/maharashtra/feed
 https://www.tv9marathi.com/feed
 https://marathi.timesnownews.com/info/rssfeed
 https://news.google.com/rss/search?q=Maharashtra+when:6h&hl=mr&gl=IN&ceid=IN:mr
+# Google News RSS - Multi-Sector Marathi & Maharashtra Feeds
+https://news.google.com/rss/search?q=%E0%A4%AE%E0%A4%B9%E0%A4%BE%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0+%E0%A4%AC%E0%A4%BE%E0%A4%A4%E0%A4%AE%E0%A5%8D%E0%A4%AF%E0%A4%BE+when:1d&hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/search?q=%E0%A4%B5%E0%A5%8D%E0%A4%AF%E0%A4%BE%E0%A4%AA%E0%A4%BE%E0%A4%B0+%E0%A4%85%E0%A4%B0%E0%A5%8D%E0%A4%A5%E0%A4%B5%E0%A5%8D%E0%A4%AF%E0%A4%B5%E0%A4%B8%E0%A5%8D%E0%A4%A5%E0%A4%BE+%E0%A4%AE%E0%A4%B0%E0%A4%BE%E0%A4%A0%E0%A5%80+when:1d&hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/search?q=%E0%A4%95%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A5%87%E0%A4%9F+%E0%A4%95%E0%A5%8D%E0%A4%B0%E0%A5%80%E0%A4%A1%E0%A4%BE+%E0%A4%AE%E0%A4%B0%E0%A4%BE%E0%A4%A0%E0%A5%80+when:1d&hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/search?q=%E0%A4%AE%E0%A4%A8%E0%A5%8B%E0%A4%B0%E0%A4%82%E0%A4%9C%E0%A4%A8+%E0%A4%B8%E0%A4%BF%E0%A4%A8%E0%A5%87%E0%A4%AE%E0%A4%BE+%E0%A4%AE%E0%A4%B0%E0%A4%BE%E0%A4%A0%E0%A5%80+when:1d&hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/search?q=%E0%A4%A4%E0%A4%82%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%9C%E0%A5%8D%E0%A4%9E%E0%A4%BE%E0%A4%A8+%E0%A4%86%E0%A4%B0%E0%A5%8B%E0%A4%97%E0%A5%8D%E0%A4%AF+%E0%A4%AE%E0%A4%B0%E0%A4%BE%E0%A4%A0%E0%A5%80+when:1d&hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/search?q=%E0%A4%B6%E0%A5%87%E0%A4%A4%E0%A4%95%E0%A4%B0%E0%A5%80+%E0%A4%A8%E0%A5%8B%E0%A4%95%E0%A4%B0%E0%A5%80+%E0%A4%AE%E0%A4%B0%E0%A4%BE%E0%A4%A0%E0%A5%80+when:1d&hl=mr&gl=IN&ceid=IN:mr
+
+# Direct Publisher Feeds - Multi-Sector Marathi News
+https://marathi.abplive.com/latest-news/feed
+https://marathi.abplive.com/news/maharashtra/feed
+https://marathi.abplive.com/business/feed
+https://marathi.abplive.com/sports/feed
+https://marathi.abplive.com/news/technology/feed
+https://marathi.abplive.com/health/feed
+https://marathi.abplive.com/agriculture/feed
+https://marathi.abplive.com/jobs/feed
+https://marathi.timesnownews.com/feeds/gns-hin-business
+https://marathi.timesnownews.com/feeds/gns-hin-sports
+https://marathi.timesnownews.com/feeds/gns-hin-tech-gadgets
+https://marathi.timesnownews.com/feeds/gns-hin-jobs
