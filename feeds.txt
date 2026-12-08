@@ -1,0 +1,4 @@
+https://marathi.abplive.com/news/maharashtra/feed
+https://www.tv9marathi.com/feed
+https://marathi.timesnownews.com/info/rssfeed
+https://news.google.com/rss/search?q=Maharashtra+when:6h&hl=mr&gl=IN&ceid=IN:mr
