@@ -14,37 +14,87 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 from gtts import gTTS
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 import requests
 
 STATE_FILE = "state/posted_urls.json"
 FEEDS_FILE = "feeds.txt"
 FONT_FILE = "assets/NotoSansDevanagari-Bold.ttf"
+LOGO_FILE = "assets/logo.png"
 
-# Fatafat 360 Unified Broadcast Color Theme
+# Bright, High-Contrast Broadcast Color Theme
 THEME = {
-    "bg_dark": (15, 23, 42),
-    "panel_dark": (12, 16, 24, 232),
-    "header_dark": (12, 16, 24, 225),
-    "accent_primary": (225, 29, 72),      # Crimson Red
-    "accent_secondary": (245, 158, 11),    # Warm Amber
-    "frame_border": (225, 29, 72, 180),
-    "text_primary": (255, 255, 255),
-    "text_muted": (226, 232, 240),
+    "card_bg": (248, 250, 252),          # Crisp Bright Off-White (#F8FAFC)
+    "card_tint": (239, 246, 255),        # Soft Ice Blue tint (#EFF6FF)
+    "header_bar": (15, 23, 42, 210),     # Deep Navy translucent top bar
+    "accent_primary": (225, 29, 72),     # Vivid Crimson (#E11D48)
+    "accent_secondary": (29, 78, 216),   # Electric Royal Blue (#1D4ED8)
+    "accent_warm": (234, 88, 12),        # Bright Saffron-Orange (#EA580C)
+    "headline_text": (15, 23, 42),       # Deep Navy for high contrast
+    "bullet_text": (30, 41, 59),         # Rich Slate for bullet points
+    "badge_text": (255, 255, 255),
+}
+
+BAD_IMAGE_TOKENS = (
+    "logo",
+    "avatar",
+    "icon",
+    "sprite",
+    "placeholder",
+    "default",
+    "banner-ad",
+    "doubleclick",
+    "googlesyndication",
+    "1x1",
+    "pixel",
+    "favicon",
+    "app-store",
+    "play-store",
+)
+
+HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/*,*/*;q=0.8",
 }
 
 
-def load_posted():
-  if os.path.exists(STATE_FILE):
-    with open(STATE_FILE, "r", encoding="utf-8") as f:
-      return json.load(f)
-  return []
+def load_history():
+  if not os.path.exists(STATE_FILE):
+    return [], set()
+  with open(STATE_FILE, "r", encoding="utf-8") as f:
+    raw = json.load(f)
+
+  records = []
+  seen_ids = set()
+  for item in raw:
+    if isinstance(item, str):
+      records.append({"id": item, "topic": "", "facts": ""})
+      seen_ids.add(item)
+    elif isinstance(item, dict) and item.get("id"):
+      records.append({
+          "id": item["id"],
+          "topic": item.get("topic", ""),
+          "facts": item.get("facts", ""),
+          "title": item.get("title", ""),
+      })
+      seen_ids.add(item["id"])
+  return records, seen_ids
 
 
-def save_posted(posted_list):
+def save_history(records):
   os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
   with open(STATE_FILE, "w", encoding="utf-8") as f:
-    json.dump(posted_list[-500:], f, ensure_ascii=False, indent=2)
+    json.dump(records[-500:], f, ensure_ascii=False, indent=2)
+
+
+def is_plausible_news_image(url):
+  if not url or not url.startswith(("http://", "https://")):
+    return False
+  lower = url.lower()
+  return not any(tok in lower for tok in BAD_IMAGE_TOKENS)
 
 
 def extract_entry_image(entry):
@@ -52,17 +102,55 @@ def extract_entry_image(entry):
     items = getattr(entry, attr, None) or []
     for item in items:
       url = item.get("url") if isinstance(item, dict) else getattr(item, "url", None)
-      if url and url.startswith("http"):
+      if is_plausible_news_image(url):
         return url
 
   summary = getattr(entry, "summary", "") or ""
-  match = re.search(r'<img[^>]+src=["\'](https?://[^"\']+)["\']', summary, re.I)
-  if match:
-    return match.group(1)
+  for match in re.finditer(r'<img[^>]+src=["\'](https?://[^"\']+)["\']', summary, re.I):
+    url = match.group(1)
+    if is_plausible_news_image(url):
+      return url
   return None
 
 
-def fetch_fresh_story(posted_hashes):
+def fetch_article_images(article_url, fallback_rss_url=None):
+  found_urls = []
+  if fallback_rss_url and is_plausible_news_image(fallback_rss_url):
+    found_urls.append(fallback_rss_url)
+
+  if not article_url or "news.google.com" in article_url:
+    return found_urls
+
+  try:
+    resp = requests.get(article_url, headers=HEADERS, timeout=15)
+    resp.raise_for_status()
+    html = resp.text
+
+    meta_patterns = [
+        r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']',
+        r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']',
+        r'<meta[^>]+name=["\']twitter:image["\'][^>]+content=["\']([^"\']+)["\']',
+        r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+name=["\']twitter:image["\']',
+    ]
+    for pat in meta_patterns:
+      for m in re.finditer(pat, html, re.I):
+        full_u = urllib.parse.urljoin(article_url, m.group(1).strip())
+        if is_plausible_news_image(full_u) and full_u not in found_urls:
+          found_urls.insert(0, full_u)
+
+    for m in re.finditer(r'<img[^>]+(?:src|data-src)=["\']([^"\']+)["\']', html, re.I):
+      full_u = urllib.parse.urljoin(article_url, m.group(1).strip())
+      if is_plausible_news_image(full_u) and full_u not in found_urls:
+        found_urls.append(full_u)
+      if len(found_urls) >= 6:
+        break
+  except Exception as e:
+    print(f"Article page scrape failed for {article_url}: {e}")
+
+  return found_urls
+
+
+def fetch_fresh_candidates(seen_ids):
   with open(FEEDS_FILE, "r", encoding="utf-8") as f:
     feeds = [
         line.strip() for line in f if line.strip() and not line.startswith("#")
@@ -70,35 +158,68 @@ def fetch_fresh_story(posted_hashes):
 
   candidates = []
   for url in feeds:
-    parsed = feedparser.parse(url)
-    for entry in parsed.entries[:8]:
-      story_id = hashlib.sha256(entry.title.encode("utf-8")).hexdigest()[:16]
-      if story_id not in posted_hashes:
-        candidates.append({
-            "id": story_id,
-            "title": entry.title,
-            "summary": getattr(entry, "summary", "")[:400],
-            "link": entry.link,
-            "image_url": extract_entry_image(entry),
-        })
-  return candidates[:6]
+    try:
+      parsed = feedparser.parse(url)
+    except Exception as e:
+      print(f"Feed parse error ({url}): {e}")
+      continue
+
+    for entry in parsed.entries[:5]:
+      title = (getattr(entry, "title", "") or "").strip()
+      if not title:
+        continue
+      story_id = hashlib.sha256(title.encode("utf-8")).hexdigest()[:16]
+      if story_id in seen_ids:
+        continue
+      clean_summary = re.sub(
+          r"<[^>]+>", " ", getattr(entry, "summary", "") or ""
+      )
+      clean_summary = re.sub(r"\s+", " ", clean_summary).strip()[:450]
+      candidates.append({
+          "id": story_id,
+          "title": title,
+          "summary": clean_summary,
+          "link": getattr(entry, "link", ""),
+          "image_url": extract_entry_image(entry),
+      })
+  return candidates[:15]
 
 
-def generate_script_and_prompts(candidates):
+def generate_script_and_prompts(candidates, recent_records):
   client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+  recent_topics = [
+      {
+          "topic": r.get("topic") or r.get("title", ""),
+          "facts": r.get("facts", ""),
+      }
+      for r in recent_records[-30:]
+      if r.get("topic") or r.get("title") or r.get("facts")
+  ]
+
   prompt = f"""
-    You are the editor of 'Fatafat 360', a fast-paced, factual Maharashtra news Shorts channel.
-    Review these recent Maharashtra news items and pick the SINGLE most impactful story for people across Maharashtra:
+    You are the editor of 'Fatafat 360', a fast-paced, factual Marathi news Shorts channel covering ALL sectors (Maharashtra & regional news, business/economy, sports/cricket, entertainment/cinema, technology/auto, health, agriculture, jobs)—NOT just politics.
+
+    Previously covered stories/topics (DO NOT repeat these unless there is a concrete NEW development):
+    {json.dumps(recent_topics, ensure_ascii=False)}
+
+    Candidate news items from this run:
     {json.dumps(candidates, ensure_ascii=False)}
 
-    Return ONLY valid JSON with these exact keys:
-    - "selected_id": the exact "id" from the chosen item
-    - "yt_title": catchy Marathi + English YouTube Shorts title under 85 chars including #Shorts #Maharashtra #Fatafat360
-    - "headline_card": short 6-8 word punchy Marathi headline to display on the video card
-    - "narration_mr": 45-55 word natural spoken Marathi script (approx 18-22 seconds) explaining: 1) What happened, 2) Why it matters to Maharashtra citizens, 3) What happens next. Do NOT copy publisher text verbatim.
-    - "scene1_prompt": English prompt for a dramatic 9:16 editorial photo/illustration representing the story (NO text, NO real politicians' faces, dark slate and crimson newsroom lighting, Maharashtra setting)
-    - "scene2_prompt": English prompt for a second complementary 9:16 editorial scene showing the broader impact across Maharashtra (NO text, dark slate and warm amber/crimson lighting)
-    - "scene3_prompt": English prompt for a third visual angle showing citizens, infrastructure, or public impact in Maharashtra (NO text, cohesive newsroom color tone)
+    Rules for selecting and writing:
+    1. Pick the SINGLE most impactful or engaging story for Marathi viewers across all sectors that is NOT already covered—OR if a candidate continues a previously covered topic, ONLY pick it if there is a clear new update (new decision, result, ruling, launch, price/score/figure update, or next phase). Rotate across sectors (business, sports, entertainment, tech, health, agriculture, jobs, regional) rather than defaulting only to politics. If nothing is new or a genuine update, set "skip_publish": true.
+    2. If "skip_publish" is false:
+       - "sector_mr": short Marathi sector label (e.g., "व्यापार", "क्रीडा", "मनोरंजन", "तंत्रज्ञान", "आरोग्य", "कृषी", "महाराष्ट्र").
+       - "is_update": true if it continues an earlier topic with new facts, else false.
+       - "topic_key": concise 4-7 word English topic label for deduplication.
+       - "key_facts": 1 short sentence summarizing the specific facts/figures reported now.
+       - "yt_title": catchy Marathi + English YouTube Shorts title under 85 chars including #Shorts #Maharashtra #Fatafat360
+       - "headline_card": short 6-8 word punchy Marathi headline for the top of the text half.
+       - "key_points_mr": array of 3 crisp Marathi bullet points (each 6-10 words) summarizing the key facts to display on screen below the headline.
+       - "narration_mr": 45-55 word natural spoken Marathi script (approx 18-22 seconds) in factual news style. If "is_update" is true, explicitly state what is NEW in this update.
+       - "scene1_prompt", "scene2_prompt", "scene3_prompt": concrete, literal visual descriptions tied directly to the story's sector and subject (16:9 landscape framing, bright natural lighting, no text, no watermarks, no real politicians' faces).
+
+    Return ONLY valid JSON with keys:
+    "skip_publish", "selected_id", "sector_mr", "is_update", "topic_key", "key_facts", "yt_title", "headline_card", "key_points_mr", "narration_mr", "scene1_prompt", "scene2_prompt", "scene3_prompt".
     """
 
   last_err = None
@@ -121,147 +242,218 @@ def generate_script_and_prompts(candidates):
   raise last_err
 
 
-def try_download_image(url, out_path, timeout=45):
-  if not url:
+def try_download_image(url, out_path, timeout=30):
+  if not is_plausible_news_image(url):
     return False
-  headers = {
-      "User-Agent": (
-          "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-          "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-      )
-  }
-  r = requests.get(url, headers=headers, timeout=timeout)
+  r = requests.get(
+      url,
+      headers={
+          "User-Agent": HEADERS["User-Agent"],
+          "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+      },
+      timeout=timeout,
+  )
   r.raise_for_status()
+  content_type = (r.headers.get("Content-Type") or "").lower()
+  if "text/html" in content_type:
+    raise ValueError("URL returned HTML instead of an image")
+
   img = Image.open(io.BytesIO(r.content)).convert("RGB")
   w, h = img.size
-  if w < 200 or h < 200:
-    raise ValueError(f"Downloaded image too small ({w}x{h})")
-  img.save(out_path, format="JPEG", quality=92)
+  if w < 380 or h < 220:
+    raise ValueError(f"Image resolution too small ({w}x{h})")
+  ratio = max(w / max(h, 1), h / max(w, 1))
+  if ratio > 3.5:
+    raise ValueError(f"Image aspect ratio too extreme ({w}x{h})")
+
+  img.save(out_path, format="JPEG", quality=93)
   return True
 
 
-def build_rich_photo_card(source_img_path, out_path, headline_mr, tag_text, accent_rgb):
-  src = Image.open(source_img_path).convert("RGB")
+def paste_channel_logo(canvas_rgba, logo_path=LOGO_FILE):
+  if not logo_path or not os.path.exists(logo_path):
+    return canvas_rgba
+  try:
+    logo = Image.open(logo_path).convert("RGBA")
+    logo.thumbnail((160, 96), Image.Resampling.LANCZOS)
+    x = canvas_rgba.width - logo.width - 36
+    y = 26
+    canvas_rgba.paste(logo, (x, y), logo)
+  except Exception as e:
+    print(f"Could not apply logo from {logo_path}: {e}")
+  return canvas_rgba
 
-  # Full-bleed blurred background blended into the unified dark slate theme
-  bg = src.resize((1080, 1920)).filter(ImageFilter.GaussianBlur(radius=24))
-  theme_fill = Image.new("RGB", (1080, 1920), THEME["bg_dark"])
-  bg = Image.blend(bg, theme_fill, alpha=0.58)
 
-  target_w = 1000
-  aspect = src.height / max(src.width, 1)
-  target_h = min(max(int(target_w * aspect), 520), 860)
-  hero = src.resize((target_w, target_h), Image.Resampling.LANCZOS)
-
-  canvas = bg.convert("RGBA")
-  overlay = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
-  draw_ov = ImageDraw.Draw(overlay)
-
-  hero_y = 260
-  card_top = max(hero_y + target_h + 45, 1180)
-  if card_top > 1360:
-    card_top = 1240
-
-  # Consistent top header, accent border, and bottom headline panel
-  draw_ov.rectangle([(0, 0), (1080, 220)], fill=THEME["header_dark"])
-  draw_ov.rectangle([(0, 40), (16, 180)], fill=(*accent_rgb, 255))
-  draw_ov.rectangle(
-      [(36, hero_y - 4), (1044, hero_y + target_h + 4)],
-      fill=(*accent_rgb, 140),
-  )
-  draw_ov.rectangle([(0, card_top), (1080, 1820)], fill=THEME["panel_dark"])
-  draw_ov.rectangle(
-      [(60, card_top), (1020, card_top + 12)],
-      fill=(*THEME["accent_primary"], 255),
-  )
-
-  canvas = Image.alpha_composite(canvas, overlay).convert("RGB")
-  canvas.paste(hero, (40, hero_y))
-
-  draw = ImageDraw.Draw(canvas)
-  badge_font = ImageFont.truetype(FONT_FILE, 38)
-  head_font = ImageFont.truetype(FONT_FILE, 62)
-
-  draw.text((60, 92), tag_text, font=badge_font, fill=accent_rgb)
-
-  words = headline_mr.split()
+def wrap_text(draw, text, font, max_width):
+  words = text.split()
   lines, current = [], ""
   for w in words:
     test = f"{current} {w}".strip()
-    if draw.textlength(test, font=head_font) <= 940:
+    if draw.textlength(test, font=font) <= max_width:
       current = test
     else:
-      lines.append(current)
+      if current:
+        lines.append(current)
       current = w
   if current:
     lines.append(current)
+  return lines
 
-  y = card_top + 45
-  for line in lines[:4]:
-    draw.text((60, y), line, font=head_font, fill=THEME["text_primary"])
-    y += 84
 
-  canvas.save(out_path, quality=95)
+def build_split_card(source_img_path, out_path, headline_mr, bullet_points, tag_text, accent_rgb):
+  src = Image.open(source_img_path).convert("RGB")
+  top_photo = ImageOps.fit(
+      src,
+      (1080, 960),
+      method=Image.Resampling.LANCZOS,
+      centering=(0.5, 0.35),
+  )
+
+  canvas = Image.new("RGBA", (1080, 1920), (*THEME["card_bg"], 255))
+  canvas.paste(top_photo.convert("RGBA"), (0, 0))
+
+  overlay = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+  draw_ov = ImageDraw.Draw(overlay)
+
+  draw_ov.rectangle([(0, 0), (1080, 145)], fill=THEME["header_bar"])
+  draw_ov.rectangle([(0, 0), (1080, 10)], fill=(*accent_rgb, 255))
+  draw_ov.rectangle([(36, 1000), (1044, 1845)], fill=(*THEME["card_tint"], 255))
+  draw_ov.rectangle([(0, 952), (1080, 968)], fill=(*accent_rgb, 255))
+
+  canvas = Image.alpha_composite(canvas, overlay)
+  canvas = paste_channel_logo(canvas)
+
+  rgb_canvas = canvas.convert("RGB")
+  draw = ImageDraw.Draw(rgb_canvas)
+
+  badge_font = ImageFont.truetype(FONT_FILE, 34)
+  head_font = ImageFont.truetype(FONT_FILE, 58)
+  bullet_font = ImageFont.truetype(FONT_FILE, 42)
+
+  pill_w = min(int(draw.textlength(tag_text, font=badge_font)) + 44, 800)
+  draw.rounded_rectangle([(36, 36), (36 + pill_w, 106)], radius=14, fill=accent_rgb)
+  draw.text((58, 50), tag_text, font=badge_font, fill=THEME["badge_text"])
+
+  y = 1025
+  head_lines = wrap_text(draw, headline_mr, head_font, 940)
+  for line in head_lines[:3]:
+    draw.text((64, y), line, font=head_font, fill=THEME["headline_text"])
+    y += 78
+
+  y += 12
+  draw.rectangle([(64, y), (340, y + 8)], fill=accent_rgb)
+  y += 34
+
+  points = [p.strip() for p in (bullet_points or []) if p and p.strip()][:3]
+  for pt in points:
+    if y > 1760:
+      break
+    draw.ellipse([(68, y + 16), (88, y + 36)], fill=accent_rgb)
+    pt_lines = wrap_text(draw, pt, bullet_font, 890)
+    for b_line in pt_lines[:2]:
+      if y > 1790:
+        break
+      draw.text((108, y), b_line, font=bullet_font, fill=THEME["bullet_text"])
+      y += 58
+    y += 22
+
+  rgb_canvas.save(out_path, quality=95)
 
 
 def prepare_scene_cards(plan, candidates):
-  prompts = [
-      plan.get("scene1_prompt", "Dramatic Maharashtra news scene"),
-      plan.get("scene2_prompt", "Maharashtra city life and public impact"),
-      plan.get("scene3_prompt", "Maharashtra infrastructure and citizens"),
+  selected_id = plan.get("selected_id")
+  selected_item = next((c for c in candidates if c["id"] == selected_id), None)
+
+  real_article_urls = []
+  if selected_item:
+    real_article_urls = fetch_article_images(
+        selected_item.get("link"), selected_item.get("image_url")
+    )
+    print(f"Found {len(real_article_urls)} candidate image(s) for selected story.")
+
+  secondary_rss_urls = [
+      c["image_url"]
+      for c in candidates
+      if c.get("image_url") and c["image_url"] not in real_article_urls
   ]
-  rss_images = [c["image_url"] for c in candidates if c.get("image_url")]
+
+  prompts = [
+      plan.get("scene1_prompt", "Maharashtra news scene"),
+      plan.get("scene2_prompt", "Maharashtra sector activity and impact"),
+      plan.get("scene3_prompt", "Maharashtra citizens and daily life"),
+  ]
+
+  downloaded_real = []
+  for img_u in real_article_urls:
+    tmp_path = f"article_real_{len(downloaded_real) + 1}.jpg"
+    try:
+      if try_download_image(img_u, tmp_path, timeout=20):
+        downloaded_real.append(tmp_path)
+        print(f"Downloaded real article image: {img_u}")
+        if len(downloaded_real) >= 3:
+          break
+    except Exception as e:
+      print(f"Skipped article image ({img_u}): {e}")
 
   raw_paths = []
   for idx, p_text in enumerate(prompts, start=1):
     raw_file = f"raw_{idx}.jpg"
     loaded = False
 
-    encoded = urllib.parse.quote(p_text)
-    poll_url = f"https://image.pollinations.ai/prompt/{encoded}?width=1080&height=1920&nologo=true&enhance=true"
-    for attempt in range(2):
-      try:
-        loaded = try_download_image(poll_url, raw_file, timeout=45)
-        if loaded:
-          break
-      except Exception as e:
-        print(f"Pollinations scene {idx} attempt {attempt + 1} failed: {e}")
-        time.sleep(3)
+    if idx - 1 < len(downloaded_real):
+      Image.open(downloaded_real[idx - 1]).convert("RGB").save(raw_file, quality=93)
+      loaded = True
 
-    if not loaded and rss_images:
-      rss_url = rss_images[(idx - 1) % len(rss_images)]
-      try:
-        loaded = try_download_image(rss_url, raw_file, timeout=25)
-        if loaded:
-          print(f"Using RSS photo for scene {idx}: {rss_url}")
-      except Exception as e:
-        print(f"RSS photo download failed for scene {idx}: {e}")
+    if not loaded:
+      encoded = urllib.parse.quote(p_text)
+      poll_url = f"https://image.pollinations.ai/prompt/{encoded}?width=1280&height=1138&nologo=true&enhance=true"
+      for attempt in range(2):
+        try:
+          loaded = try_download_image(poll_url, raw_file, timeout=45)
+          if loaded:
+            break
+        except Exception as e:
+          print(f"Pollinations scene {idx} attempt {attempt + 1} failed: {e}")
+          time.sleep(3)
+
+    if not loaded and secondary_rss_urls:
+      for s_url in secondary_rss_urls:
+        try:
+          loaded = try_download_image(s_url, raw_file, timeout=20)
+          if loaded:
+            break
+        except Exception:
+          pass
 
     if not loaded and raw_paths:
-      Image.open(raw_paths[-1]).convert("RGB").save(raw_file, quality=92)
-      print(f"Reusing prior photo for scene {idx}.")
+      Image.open(raw_paths[-1]).convert("RGB").save(raw_file, quality=93)
       loaded = True
 
     if loaded:
       raw_paths.append(raw_file)
 
-  card_paths = []
+  sector = (plan.get("sector_mr") or "मराठी बातमी").strip()
+  is_update = bool(plan.get("is_update"))
+  suffix = "अपडेट" if is_update else "रिपोर्ट"
   tags = [
-      "FATAFAT 360  |  महाराष्ट्र अपडेट",
-      "FATAFAT 360  |  सविस्तर बातमी",
-      "FATAFAT 360  |  महत्त्वाची माहिती",
+      f"FATAFAT 360  |  {sector} {suffix}",
+      f"FATAFAT 360  |  {sector} ठळक मुद्दे",
+      f"FATAFAT 360  |  {sector} माहिती",
   ]
   accents = [
-      THEME["accent_primary"],
+      THEME["accent_warm"] if is_update else THEME["accent_primary"],
       THEME["accent_secondary"],
       THEME["accent_primary"],
   ]
+
+  card_paths = []
   for idx, r_path in enumerate(raw_paths):
     c_path = f"card_{idx + 1}.jpg"
-    build_rich_photo_card(
+    build_split_card(
         r_path,
         c_path,
         plan["headline_card"],
+        plan.get("key_points_mr", []),
         tags[idx % len(tags)],
         accents[idx % len(accents)],
     )
@@ -319,10 +511,7 @@ def build_video(card_paths, voice_mp3, out_mp4):
 
   for i, c_path in enumerate(card_paths):
     inputs.extend(["-loop", "1", "-t", str(clip_dur), "-i", c_path])
-    if i % 2 == 0:
-      expr = f"scale=1160:2064,zoompan=z='min(zoom+0.0012,1.10)':x='iw/2-(iw/zoom/2)+sin(on/25)*18':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30[v{i}]"
-    else:
-      expr = f"scale=1160:2064,zoompan=z='min(zoom+0.0012,1.10)':x='iw/2-(iw/zoom/2)-sin(on/25)*18':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30[v{i}]"
+    expr = f"scale=1120:1992,zoompan=z='min(zoom+0.0007,1.05)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30[v{i}]"
     filters.append(expr)
     concat_inputs += f"[v{i}]"
 
@@ -402,13 +591,17 @@ def upload_to_youtube(video_path, title, description):
 
 def main():
   dry_run = os.environ.get("DRY_RUN", "false").lower() == "true"
-  posted = load_posted()
-  candidates = fetch_fresh_story(set(posted))
+  history, seen_ids = load_history()
+  candidates = fetch_fresh_candidates(seen_ids)
   if not candidates:
     print("No new stories found.")
     return
 
-  plan = generate_script_and_prompts(candidates)
+  plan = generate_script_and_prompts(candidates, history)
+  if plan.get("skip_publish"):
+    print("No genuinely new story or material update found; skipping publish.")
+    return
+
   card_paths = prepare_scene_cards(plan, candidates)
   generate_voiceover(plan["narration_mr"], "voice.mp3")
   build_video(card_paths, "voice.mp3", "final_short.mp4")
@@ -423,9 +616,14 @@ def main():
     return
 
   upload_to_youtube("final_short.mp4", plan["yt_title"], desc)
-  posted.append(plan["selected_id"])
-  save_posted(posted)
+  history.append({
+      "id": plan["selected_id"],
+      "topic": plan.get("topic_key", ""),
+      "facts": plan.get("key_facts", ""),
+  })
+  save_history(history)
 
 
 if __name__ == "__main__":
   main()
+
