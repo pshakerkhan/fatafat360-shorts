@@ -22,17 +22,17 @@ FEEDS_FILE = "feeds.txt"
 FONT_FILE = "assets/NotoSansDevanagari-Bold.ttf"
 LOGO_FILE = "assets/logo.png"
 
-# Bright, High-Contrast Broadcast Color Theme
+# Permanent Fatafat 360 Broadcast Color Theme (inspired by your 3 reference cards)
 THEME = {
-    "card_bg": (248, 250, 252),          # Crisp Bright Off-White (#F8FAFC)
-    "card_tint": (239, 246, 255),        # Soft Ice Blue tint (#EFF6FF)
-    "header_bar": (15, 23, 42, 210),     # Deep Navy translucent top bar
-    "accent_primary": (225, 29, 72),     # Vivid Crimson (#E11D48)
-    "accent_secondary": (29, 78, 216),   # Electric Royal Blue (#1D4ED8)
-    "accent_warm": (234, 88, 12),        # Bright Saffron-Orange (#EA580C)
-    "headline_text": (15, 23, 42),       # Deep Navy for high contrast
-    "bullet_text": (30, 41, 59),         # Rich Slate for bullet points
-    "badge_text": (255, 255, 255),
+    "outer_crimson": (185, 28, 28),      # #B91C1C rich newsroom crimson
+    "top_bar": (127, 29, 29, 235),       # Deep crimson top header bar
+    "white_card": (255, 255, 255),       # #FFFFFF crisp headline/points card
+    "bullet_box": (254, 242, 242),       # #FEF2F2 soft warm tint inside card
+    "accent_red": (220, 38, 38),         # #DC2626 high-contrast red
+    "accent_amber": (217, 119, 6),       # #D97706 update badge accent
+    "ink_dark": (17, 24, 39),            # #111827 primary dark text
+    "ink_body": (55, 65, 81),            # #374151 secondary bullet text
+    "ink_light": (255, 255, 255),
 }
 
 BAD_IMAGE_TOKENS = (
@@ -206,17 +206,17 @@ def generate_script_and_prompts(candidates, recent_records):
     {json.dumps(candidates, ensure_ascii=False)}
 
     Rules for selecting and writing:
-    1. Pick the SINGLE most impactful or engaging story for Marathi viewers across all sectors that is NOT already covered—OR if a candidate continues a previously covered topic, ONLY pick it if there is a clear new update (new decision, result, ruling, launch, price/score/figure update, or next phase). Rotate across sectors (business, sports, entertainment, tech, health, agriculture, jobs, regional) rather than defaulting only to politics. If nothing is new or a genuine update, set "skip_publish": true.
+    1. Pick the SINGLE most impactful or engaging story across all sectors that is NOT already covered—OR if a candidate continues a previously covered topic, ONLY pick it if there is a clear new update (new decision, result, ruling, launch, price/score/figure update, or next phase). Rotate across sectors rather than defaulting only to politics. If nothing is new or a genuine update, set "skip_publish": true.
     2. If "skip_publish" is false:
        - "sector_mr": short Marathi sector label (e.g., "व्यापार", "क्रीडा", "मनोरंजन", "तंत्रज्ञान", "आरोग्य", "कृषी", "महाराष्ट्र").
        - "is_update": true if it continues an earlier topic with new facts, else false.
        - "topic_key": concise 4-7 word English topic label for deduplication.
        - "key_facts": 1 short sentence summarizing the specific facts/figures reported now.
        - "yt_title": catchy Marathi + English YouTube Shorts title under 85 chars including #Shorts #Maharashtra #Fatafat360
-       - "headline_card": short 6-8 word punchy Marathi headline for the top of the text half.
-       - "key_points_mr": array of 3 crisp Marathi bullet points (each 6-10 words) summarizing the key facts to display on screen below the headline.
+       - "headline_card": short 6-8 word punchy Marathi headline for the white card.
+       - "key_points_mr": array of 3 crisp Marathi bullet points (each 6-10 words) summarizing the key facts inside the card.
        - "narration_mr": 45-55 word natural spoken Marathi script (approx 18-22 seconds) in factual news style. If "is_update" is true, explicitly state what is NEW in this update.
-       - "scene1_prompt", "scene2_prompt", "scene3_prompt": concrete, literal visual descriptions tied directly to the story's sector and subject (16:9 landscape framing, bright natural lighting, no text, no watermarks, no real politicians' faces).
+       - "scene1_prompt", "scene2_prompt", "scene3_prompt": concrete, literal visual descriptions tied directly to the story's sector and subject (landscape framing, bright natural lighting, no text, no watermarks, no real politicians' faces).
 
     Return ONLY valid JSON with keys:
     "skip_publish", "selected_id", "sector_mr", "is_update", "topic_key", "key_facts", "yt_title", "headline_card", "key_points_mr", "narration_mr", "scene1_prompt", "scene2_prompt", "scene3_prompt".
@@ -270,17 +270,34 @@ def try_download_image(url, out_path, timeout=30):
   return True
 
 
-def paste_channel_logo(canvas_rgba, logo_path=LOGO_FILE):
-  if not logo_path or not os.path.exists(logo_path):
-    return canvas_rgba
+def build_fallback_logo_badge():
+  """Creates a clean FATAFAT 360 logo badge if assets/logo.png is not yet uploaded."""
+  badge = Image.new("RGBA", (240, 76), (255, 255, 255, 245))
+  d = ImageDraw.Draw(badge)
+  d.rounded_rectangle([(0, 0), (239, 75)], radius=16, fill=(255, 255, 255, 250), outline=(220, 38, 38, 255), width=3)
+  # Speed chevrons
+  d.polygon([(14, 18), (38, 38), (14, 58), (23, 58), (47, 38), (23, 18)], fill=(220, 38, 38, 255))
+  d.polygon([(31, 18), (55, 38), (31, 58), (40, 58), (64, 38), (40, 18)], fill=(217, 119, 6, 255))
   try:
-    logo = Image.open(logo_path).convert("RGBA")
-    logo.thumbnail((160, 96), Image.Resampling.LANCZOS)
+    f_main = ImageFont.truetype(FONT_FILE, 24)
+  except Exception:
+    f_main = ImageFont.load_default()
+  d.text((74, 22), "FATAFAT 360", font=f_main, fill=(17, 24, 39, 255))
+  return badge
+
+
+def paste_channel_logo(canvas_rgba, logo_path=LOGO_FILE):
+  try:
+    if logo_path and os.path.exists(logo_path):
+      logo = Image.open(logo_path).convert("RGBA")
+      logo.thumbnail((230, 86), Image.Resampling.LANCZOS)
+    else:
+      logo = build_fallback_logo_badge()
     x = canvas_rgba.width - logo.width - 36
-    y = 26
+    y = 28
     canvas_rgba.paste(logo, (x, y), logo)
   except Exception as e:
-    print(f"Could not apply logo from {logo_path}: {e}")
+    print(f"Could not apply logo overlay: {e}")
   return canvas_rgba
 
 
@@ -301,61 +318,83 @@ def wrap_text(draw, text, font, max_width):
 
 
 def build_split_card(source_img_path, out_path, headline_mr, bullet_points, tag_text, accent_rgb):
+  """
+  Permanent Fatafat 360 1080x1920 Layout (inspired by the 3 reference cards):
+  - Top Header Bar (0..130): Sector/Update pill + Fatafat 360 logo in top-right
+  - Framed News Photo (150..940): Crisp rounded photo frame over crimson ground
+  - Overlapping White Editorial Card (910..1835): Bold headline + 3 bullet points
+  """
   src = Image.open(source_img_path).convert("RGB")
-  top_photo = ImageOps.fit(
+  photo_box = ImageOps.fit(
       src,
-      (1080, 960),
+      (988, 790),
       method=Image.Resampling.LANCZOS,
       centering=(0.5, 0.35),
   )
 
-  canvas = Image.new("RGBA", (1080, 1920), (*THEME["card_bg"], 255))
-  canvas.paste(top_photo.convert("RGBA"), (0, 0))
-
+  canvas = Image.new("RGBA", (1080, 1920), (*THEME["outer_crimson"], 255))
   overlay = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
   draw_ov = ImageDraw.Draw(overlay)
 
-  draw_ov.rectangle([(0, 0), (1080, 145)], fill=THEME["header_bar"])
-  draw_ov.rectangle([(0, 0), (1080, 10)], fill=(*accent_rgb, 255))
-  draw_ov.rectangle([(36, 1000), (1044, 1845)], fill=(*THEME["card_tint"], 255))
-  draw_ov.rectangle([(0, 952), (1080, 968)], fill=(*accent_rgb, 255))
+  # Top header strip
+  draw_ov.rectangle([(0, 0), (1080, 130)], fill=THEME["top_bar"])
+
+  # White border behind framed photo
+  draw_ov.rounded_rectangle([(40, 146), (1040, 944)], radius=24, fill=(255, 255, 255, 255))
+
+  # Main white editorial card overlapping bottom edge of photo
+  draw_ov.rounded_rectangle([(40, 912), (1040, 1835)], radius=28, fill=(*THEME["white_card"], 255))
+
+  # Inner soft tint block for bullet takeaways
+  draw_ov.rounded_rectangle([(72, 1265), (1008, 1795)], radius=20, fill=(*THEME["bullet_box"], 255))
 
   canvas = Image.alpha_composite(canvas, overlay)
+
+  # Paste crisp photo inside the frame
+  framed_rgb = Image.new("RGB", (988, 790), THEME["white_card"])
+  framed_rgb.paste(photo_box, (0, 0))
+  canvas.paste(framed_rgb.convert("RGBA"), (46, 152))
+
+  # Paste channel logo
   canvas = paste_channel_logo(canvas)
 
   rgb_canvas = canvas.convert("RGB")
   draw = ImageDraw.Draw(rgb_canvas)
 
-  badge_font = ImageFont.truetype(FONT_FILE, 34)
-  head_font = ImageFont.truetype(FONT_FILE, 58)
-  bullet_font = ImageFont.truetype(FONT_FILE, 42)
+  badge_font = ImageFont.truetype(FONT_FILE, 32)
+  head_font = ImageFont.truetype(FONT_FILE, 54)
+  bullet_font = ImageFont.truetype(FONT_FILE, 39)
 
-  pill_w = min(int(draw.textlength(tag_text, font=badge_font)) + 44, 800)
-  draw.rounded_rectangle([(36, 36), (36 + pill_w, 106)], radius=14, fill=accent_rgb)
-  draw.text((58, 50), tag_text, font=badge_font, fill=THEME["badge_text"])
+  # Top-left pill badge
+  pill_w = min(int(draw.textlength(tag_text, font=badge_font)) + 40, 740)
+  draw.rounded_rectangle([(36, 30), (36 + pill_w, 98)], radius=14, fill=accent_rgb)
+  draw.text((56, 44), tag_text, font=badge_font, fill=THEME["ink_light"])
 
-  y = 1025
-  head_lines = wrap_text(draw, headline_mr, head_font, 940)
+  # Headline inside white card
+  y = 945
+  head_lines = wrap_text(draw, headline_mr, head_font, 910)
   for line in head_lines[:3]:
-    draw.text((64, y), line, font=head_font, fill=THEME["headline_text"])
-    y += 78
+    draw.text((76, y), line, font=head_font, fill=THEME["ink_dark"])
+    y += 72
 
-  y += 12
-  draw.rectangle([(64, y), (340, y + 8)], fill=accent_rgb)
-  y += 34
+  # Accent bar above bullet points
+  y = max(y + 10, 1215)
+  draw.rectangle([(76, y), (310, y + 8)], fill=accent_rgb)
 
+  # 3 Bullet points inside tinted box
+  by = 1295
   points = [p.strip() for p in (bullet_points or []) if p and p.strip()][:3]
   for pt in points:
-    if y > 1760:
+    if by > 1730:
       break
-    draw.ellipse([(68, y + 16), (88, y + 36)], fill=accent_rgb)
-    pt_lines = wrap_text(draw, pt, bullet_font, 890)
+    draw.ellipse([(96, by + 14), (114, by + 32)], fill=accent_rgb)
+    pt_lines = wrap_text(draw, pt, bullet_font, 845)
     for b_line in pt_lines[:2]:
-      if y > 1790:
+      if by > 1755:
         break
-      draw.text((108, y), b_line, font=bullet_font, fill=THEME["bullet_text"])
-      y += 58
-    y += 22
+      draw.text((132, by), b_line, font=bullet_font, fill=THEME["ink_body"])
+      by += 52
+    by += 18
 
   rgb_canvas.save(out_path, quality=95)
 
@@ -406,7 +445,7 @@ def prepare_scene_cards(plan, candidates):
 
     if not loaded:
       encoded = urllib.parse.quote(p_text)
-      poll_url = f"https://image.pollinations.ai/prompt/{encoded}?width=1280&height=1138&nologo=true&enhance=true"
+      poll_url = f"https://image.pollinations.ai/prompt/{encoded}?width=1280&height=1024&nologo=true&enhance=true"
       for attempt in range(2):
         try:
           loaded = try_download_image(poll_url, raw_file, timeout=45)
@@ -436,14 +475,14 @@ def prepare_scene_cards(plan, candidates):
   is_update = bool(plan.get("is_update"))
   suffix = "अपडेट" if is_update else "रिपोर्ट"
   tags = [
-      f"FATAFAT 360  |  {sector} {suffix}",
-      f"FATAFAT 360  |  {sector} ठळक मुद्दे",
-      f"FATAFAT 360  |  {sector} माहिती",
+      f"{sector} {suffix}",
+      f"{sector} ठळक मुद्दे",
+      f"{sector} माहिती",
   ]
   accents = [
-      THEME["accent_warm"] if is_update else THEME["accent_primary"],
-      THEME["accent_secondary"],
-      THEME["accent_primary"],
+      THEME["accent_amber"] if is_update else THEME["accent_red"],
+      THEME["accent_red"],
+      THEME["accent_amber"],
   ]
 
   card_paths = []
@@ -626,4 +665,3 @@ def main():
 
 if __name__ == "__main__":
   main()
-
