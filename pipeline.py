@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import subprocess
+import time
 import urllib.parse
 import edge_tts
 import feedparser
@@ -68,12 +69,25 @@ def generate_script_and_prompts(candidates):
     - "scene1_prompt": English prompt for a dramatic 9:16 editorial digital illustration representing the story (NO text, NO real politicians' faces, modern newsroom illustration style)
     - "scene2_prompt": English prompt for a second complementary 9:16 editorial illustration showing the broader impact in Maharashtra (NO text, modern illustration style)
     """
-  resp = client.models.generate_content(
-      model="gemini-3.5-flash-lite",
-      contents=prompt,
-      config={"response_mime_type": "application/json"},
-  )
-  return json.loads(resp.text)
+
+  last_err = None
+  for attempt in range(4):
+    try:
+      resp = client.models.generate_content(
+          model="gemini-3.5-flash-lite",
+          contents=prompt,
+          config={"response_mime_type": "application/json"},
+      )
+      return json.loads(resp.text)
+    except Exception as e:
+      last_err = e
+      wait_secs = 5 * (2**attempt)  # 5s, 10s, 20s, 40s
+      print(
+          f"Gemini attempt {attempt + 1} failed ({e}). Retrying in {wait_secs}s..."
+      )
+      time.sleep(wait_secs)
+
+  raise last_err
 
 
 def download_ai_image(prompt_text, out_path):
