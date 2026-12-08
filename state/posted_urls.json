@@ -2,21 +2,30 @@
   {
     "id": "f81f5af1136cc6f6",
     "topic": "",
-    "facts": ""
+    "facts": "",
+    "title": ""
   },
   {
     "id": "c5e64817bf9416d9",
     "topic": "",
-    "facts": ""
+    "facts": "",
+    "title": ""
   },
   {
     "id": "f7d9fd0fe98d7498",
     "topic": "",
-    "facts": ""
+    "facts": "",
+    "title": ""
   },
   {
     "id": "3bf661374e71618b",
     "topic": "Gold price drops significantly today",
-    "facts": "Gold and silver prices have registered a massive drop, offering a great buying opportunity for customers."
+    "facts": "Gold and silver prices have registered a massive drop, offering a great buying opportunity for customers.",
+    "title": ""
+  },
+  {
+    "id": "3df1a945aabb49d9",
+    "topic": "Police Recruitment 14360 posts underway",
+    "facts": "Chief Minister announced that the process to fill 14,360 vacant posts out of 17,758 total vacancies ranging from DGP to constable is currently underway."
   }
 ]
