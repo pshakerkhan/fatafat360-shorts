@@ -1,8 +1,9 @@
 import asyncio
 import hashlib
+import io
 import json
-import math
 import os
+import re
 import subprocess
 import time
 import urllib.parse
@@ -12,12 +13,12 @@ from google import genai
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
-from PIL import Image, ImageDraw, ImageFont
+from gtts import gTTS
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 import requests
 
 STATE_FILE = "state/posted_urls.json"
 FEEDS_FILE = "feeds.txt"
-MUSIC_FILE = "assets/bg_music.mp3"
 FONT_FILE = "assets/NotoSansDevanagari-Bold.ttf"
 
 
@@ -32,6 +33,22 @@ def save_posted(posted_list):
   os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
   with open(STATE_FILE, "w", encoding="utf-8") as f:
     json.dump(posted_list[-500:], f, ensure_ascii=False, indent=2)
+
+
+def extract_entry_image(entry):
+  # Check media_content / media_thumbnail / enclosures from RSS
+  for attr in ("media_content", "media_thumbnail", "enclosures"):
+    items = getattr(entry, attr, None) or []
+    for item in items:
+      url = item.get("url") if isinstance(item, dict) else getattr(item, "url", None)
+      if url and url.startswith("http"):
+        return url
+
+  summary = getattr(entry, "summary", "") or ""
+  match = re.search(r'<img[^>]+src=["\'](https?://[^"\']+)["\']', summary, re.I)
+  if match:
+    return match.group(1)
+  return None
 
 
 def fetch_fresh_story(posted_hashes):
@@ -51,6 +68,7 @@ def fetch_fresh_story(posted_hashes):
             "title": entry.title,
             "summary": getattr(entry, "summary", "")[:400],
             "link": entry.link,
+            "image_url": extract_entry_image(entry),
         })
   return candidates[:6]
 
@@ -67,8 +85,9 @@ def generate_script_and_prompts(candidates):
     - "yt_title": catchy Marathi + English YouTube Shorts title under 85 chars including #Shorts #Maharashtra #Fatafat360
     - "headline_card": short 6-8 word punchy Marathi headline to display on the video card
     - "narration_mr": 45-55 word natural spoken Marathi script (approx 18-22 seconds) explaining: 1) What happened, 2) Why it matters to Maharashtra citizens, 3) What happens next. Do NOT copy publisher text verbatim.
-    - "scene1_prompt": English prompt for a dramatic 9:16 editorial digital illustration representing the story (NO text, NO real politicians' faces, modern newsroom illustration style)
-    - "scene2_prompt": English prompt for a second complementary 9:16 editorial illustration showing the broader impact in Maharashtra (NO text, modern illustration style)
+    - "scene1_prompt": English prompt for a dramatic 9:16 editorial photo/illustration representing the story (NO text, NO real politicians' faces, rich lighting, Maharashtra setting)
+    - "scene2_prompt": English prompt for a second complementary 9:16 editorial scene showing the broader impact across Maharashtra (NO text, rich lighting)
+    - "scene3_prompt": English prompt for a third visual angle showing citizens, infrastructure, or public impact in Maharashtra (NO text, rich lighting)
     """
 
   last_err = None
@@ -91,81 +110,72 @@ def generate_script_and_prompts(candidates):
   raise last_err
 
 
-def create_fallback_visual(out_path, variant=1):
-  w, h = 1080, 1920
-  img = Image.new("RGB", (w, h), (15, 23, 42))
-  draw = ImageDraw.Draw(img)
-
-  for y in range(0, h, 4):
-    t = y / max(h - 1, 1)
-    if variant == 1:
-      r = int(15 + 25 * t)
-      g = int(23 + 35 * t)
-      b = int(42 + 58 * math.sin(t * math.pi))
-    else:
-      r = int(20 + 40 * math.sin(t * math.pi))
-      g = int(20 + 25 * t)
-      b = int(45 + 50 * (1 - t))
-    draw.rectangle([(0, y), (w, y + 3)], fill=(r, g, b))
-
-  accent = (225, 29, 72) if variant == 1 else (245, 158, 11)
-  draw.ellipse([(140, 420), (940, 1220)], outline=accent, width=4)
-  draw.ellipse([(260, 540), (820, 1100)], outline=(71, 85, 105), width=2)
-  draw.line([(0, 960), (w, 960)], fill=(51, 65, 85), width=2)
-  draw.line([(540, 260), (540, 1220)], fill=(51, 65, 85), width=2)
-
-  img.save(out_path, quality=92)
-
-
-def download_ai_image(prompt_text, out_path, variant=1):
-  encoded = urllib.parse.quote(prompt_text)
-  url = f"https://image.pollinations.ai/prompt/{encoded}?width=1080&height=1920&nologo=true&enhance=true"
-
-  for attempt in range(3):
-    try:
-      r = requests.get(url, timeout=60)
-      r.raise_for_status()
-      with open(out_path, "wb") as f:
-        f.write(r.content)
-      return
-    except Exception as e:
-      wait_secs = 4 * (2**attempt)
-      print(
-          f"Image download attempt {attempt + 1} failed ({e}). Retrying in {wait_secs}s..."
+def try_download_image(url, out_path, timeout=45):
+  if not url:
+    return False
+  headers = {
+      "User-Agent": (
+          "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+          "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
       )
-      time.sleep(wait_secs)
+  }
+  r = requests.get(url, headers=headers, timeout=timeout)
+  r.raise_for_status()
+  img = Image.open(io.BytesIO(r.content)).convert("RGB")
+  w, h = img.size
+  if w < 200 or h < 200:
+    raise ValueError(f"Downloaded image too small ({w}x{h})")
+  img.save(out_path, format="JPEG", quality=92)
+  return True
 
-  print(f"Pollinations unavailable; generating fallback visual for {out_path}.")
-  create_fallback_visual(out_path, variant=variant)
 
+def build_rich_photo_card(source_img_path, out_path, headline_mr, tag_text):
+  src = Image.open(source_img_path).convert("RGB")
 
-def overlay_card(bg_path, out_path, headline_mr):
-  img = Image.open(bg_path).convert("RGBA").resize((1080, 1920))
-  overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
-  draw = ImageDraw.Draw(overlay)
+  # Full-bleed blurred atmospheric background so vertical 9:16 looks full and rich
+  bg = src.resize((1080, 1920)).filter(ImageFilter.GaussianBlur(radius=22))
+  bg = Image.blend(bg, Image.new("RGB", (1080, 1920), (10, 15, 28)), alpha=0.45)
 
-  draw.rectangle([(0, 0), (1080, 260)], fill=(18, 22, 28, 215))
-  draw.rectangle([(0, 1220), (1080, 1720)], fill=(18, 22, 28, 225))
-  draw.rectangle([(60, 1220), (1020, 1232)], fill=(225, 29, 72, 255))
+  # Center high-clarity focal photo card
+  target_w = 1000
+  aspect = src.height / max(src.width, 1)
+  target_h = min(max(int(target_w * aspect), 520), 860)
+  hero = src.resize((target_w, target_h), Image.Resampling.LANCZOS)
 
-  combined = Image.alpha_composite(img, overlay).convert("RGB")
-  draw = ImageDraw.Draw(combined)
+  canvas = bg.convert("RGBA")
+  overlay = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+  draw_ov = ImageDraw.Draw(overlay)
 
-  badge_font = ImageFont.truetype(FONT_FILE, 42)
-  head_font = ImageFont.truetype(FONT_FILE, 64)
+  # Top header bar & bottom news card
+  draw_ov.rectangle([(0, 0), (1080, 220)], fill=(12, 16, 24, 225))
+  draw_ov.rectangle([(0, 40), (16, 180)], fill=(239, 68, 68, 255))
 
-  draw.text(
-      (70, 110),
-      "FATAFAT 360  |  महाराष्ट्र अपडेट",
-      font=badge_font,
-      fill=(251, 113, 133),
+  hero_y = 260
+  draw_ov.rectangle(
+      [(36, hero_y - 4), (1044, hero_y + target_h + 4)],
+      fill=(255, 255, 255, 45),
   )
+
+  card_top = max(hero_y + target_h + 45, 1180)
+  if card_top > 1360:
+    card_top = 1240
+  draw_ov.rectangle([(0, card_top), (1080, 1820)], fill=(12, 16, 24, 235))
+  draw_ov.rectangle([(60, card_top), (1020, card_top + 12)], fill=(239, 68, 68, 255))
+
+  canvas = Image.alpha_composite(canvas, overlay).convert("RGB")
+  canvas.paste(hero, (40, hero_y))
+
+  draw = ImageDraw.Draw(canvas)
+  badge_font = ImageFont.truetype(FONT_FILE, 38)
+  head_font = ImageFont.truetype(FONT_FILE, 62)
+
+  draw.text((60, 92), tag_text, font=badge_font, fill=(248, 113, 113))
 
   words = headline_mr.split()
   lines, current = [], ""
   for w in words:
     test = f"{current} {w}".strip()
-    if draw.textlength(test, font=head_font) <= 920:
+    if draw.textlength(test, font=head_font) <= 940:
       current = test
     else:
       lines.append(current)
@@ -173,22 +183,96 @@ def overlay_card(bg_path, out_path, headline_mr):
   if current:
     lines.append(current)
 
-  y = 1275
+  y = card_top + 45
   for line in lines[:4]:
-    draw.text((70, y), line, font=head_font, fill=(255, 255, 255))
-    y += 88
+    draw.text((60, y), line, font=head_font, fill=(255, 255, 255))
+    y += 84
 
-  combined.save(out_path, quality=95)
+  canvas.save(out_path, quality=95)
 
 
-async def generate_voiceover(text_mr, out_mp3):
+def prepare_scene_cards(plan, candidates):
+  prompts = [
+      plan.get("scene1_prompt", "Dramatic Maharashtra news scene"),
+      plan.get("scene2_prompt", "Maharashtra city life and public impact"),
+      plan.get("scene3_prompt", "Maharashtra infrastructure and citizens"),
+  ]
+  rss_images = [c["image_url"] for c in candidates if c.get("image_url")]
+
+  raw_paths = []
+  for idx, p_text in enumerate(prompts, start=1):
+    raw_file = f"raw_{idx}.jpg"
+    loaded = False
+
+    # 1. Try Pollinations with retries
+    encoded = urllib.parse.quote(p_text)
+    poll_url = f"https://image.pollinations.ai/prompt/{encoded}?width=1080&height=1920&nologo=true&enhance=true"
+    for attempt in range(2):
+      try:
+        loaded = try_download_image(poll_url, raw_file, timeout=45)
+        if loaded:
+          break
+      except Exception as e:
+        print(f"Pollinations scene {idx} attempt {attempt + 1} failed: {e}")
+        time.sleep(3)
+
+    # 2. If Pollinations fails, use a real photo from the RSS feed if available
+    if not loaded and rss_images:
+      rss_url = rss_images[(idx - 1) % len(rss_images)]
+      try:
+        loaded = try_download_image(rss_url, raw_file, timeout=25)
+        if loaded:
+          print(f"Using RSS photo for scene {idx}: {rss_url}")
+      except Exception as e:
+        print(f"RSS photo download failed for scene {idx}: {e}")
+
+    # 3. Last resort: reuse an already downloaded image so we never render a blank/geometric card
+    if not loaded and raw_paths:
+      Image.open(raw_paths[-1]).convert("RGB").save(raw_file, quality=92)
+      print(f"Reusing prior photo for scene {idx}.")
+      loaded = True
+
+    if loaded:
+      raw_paths.append(raw_file)
+
+  card_paths = []
+  tags = [
+      "FATAFAT 360  |  महाराष्ट्र अपडेट",
+      "FATAFAT 360  |  सविस्तर बातमी",
+      "FATAFAT 360  |  महत्त्वाची माहिती",
+  ]
+  for idx, r_path in enumerate(raw_paths):
+    c_path = f"card_{idx + 1}.jpg"
+    build_rich_photo_card(r_path, c_path, plan["headline_card"], tags[idx % len(tags)])
+    card_paths.append(c_path)
+
+  return card_paths
+
+
+async def _edge_tts_male(text_mr, out_mp3):
   communicate = edge_tts.Communicate(
-      text_mr, voice="mr-IN-AarohiNeural", rate="+5%"
+      text_mr, voice="mr-IN-ManoharNeural", rate="+5%"
   )
   await communicate.save(out_mp3)
 
 
-def build_video(img1, img2, voice_mp3, out_mp4):
+def generate_voiceover(text_mr, out_mp3):
+  for attempt in range(3):
+    try:
+      asyncio.run(_edge_tts_male(text_mr, out_mp3))
+      if os.path.exists(out_mp3) and os.path.getsize(out_mp3) > 500:
+        print("Generated Marathi male voiceover via Edge TTS (mr-IN-ManoharNeural).")
+        return
+    except Exception as e:
+      print(f"Edge TTS attempt {attempt + 1} failed ({e}).")
+      time.sleep(3)
+
+  print("Falling back to gTTS for Marathi narration...")
+  tts = gTTS(text=text_mr, lang="mr", slow=False)
+  tts.save(out_mp3)
+
+
+def build_video(card_paths, voice_mp3, out_mp4):
   probe = (
       subprocess.check_output([
           "ffprobe",
@@ -203,37 +287,36 @@ def build_video(img1, img2, voice_mp3, out_mp4):
       .decode()
       .strip()
   )
-  total_dur = max(float(probe) + 1.2, 12.0)
-  half_dur = total_dur / 2.0
+  total_dur = max(float(probe) + 1.0, 12.0)
+  n_clips = len(card_paths)
+  clip_dur = total_dur / n_clips
+  frames = max(int(clip_dur * 30), 30)
+
+  inputs = []
+  filters = []
+  concat_inputs = ""
+
+  for i, c_path in enumerate(card_paths):
+    inputs.extend(["-loop", "1", "-t", str(clip_dur), "-i", c_path])
+    # Smooth slow zoom + subtle horizontal pan per scene
+    if i % 2 == 0:
+      expr = f"scale=1160:2064,zoompan=z='min(zoom+0.0012,1.10)':x='iw/2-(iw/zoom/2)+sin(on/25)*18':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30[v{i}]"
+    else:
+      expr = f"scale=1160:2064,zoompan=z='min(zoom+0.0012,1.10)':x='iw/2-(iw/zoom/2)-sin(on/25)*18':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30[v{i}]"
+    filters.append(expr)
+    concat_inputs += f"[v{i}]"
+
+  voice_idx = len(card_paths)
+  inputs.extend(["-i", voice_mp3])
+  filters.append(f"{concat_inputs}concat=n={n_clips}:v=1:a=0[v]")
+  filters.append(f"[{voice_idx}:a]volume=1.25[a]")
 
   cmd = [
       "ffmpeg",
       "-y",
-      "-loop",
-      "1",
-      "-t",
-      str(half_dur),
-      "-i",
-      img1,
-      "-loop",
-      "1",
-      "-t",
-      str(half_dur),
-      "-i",
-      img2,
-      "-i",
-      voice_mp3,
-      "-stream_loop",
-      "-1",
-      "-i",
-      MUSIC_FILE,
+      *inputs,
       "-filter_complex",
-      f"[0:v]scale=1150:2044,zoompan=z='min(zoom+0.001,1.08)':d={int(half_dur*30)}:s=1080x1920:fps=30[v0];"
-      f"[1:v]scale=1150:2044,zoompan=z='min(zoom+0.001,1.08)':d={int(half_dur*30)}:s=1080x1920:fps=30[v1];"
-      f"[v0][v1]concat=n=2:v=1:a=0[v];"
-      f"[3:a]volume=0.12,atrim=0:{total_dur}[bg];"
-      f"[2:a]volume=1.3[vo];"
-      f"[vo][bg]amix=inputs=2:duration=first:dropout_transition=2[a]",
+      ";".join(filters),
       "-map",
       "[v]",
       "-map",
@@ -306,16 +389,14 @@ def main():
     return
 
   plan = generate_script_and_prompts(candidates)
-  download_ai_image(plan["scene1_prompt"], "raw1.jpg", variant=1)
-  download_ai_image(plan["scene2_prompt"], "raw2.jpg", variant=2)
+  card_paths = prepare_scene_cards(plan, candidates)
+  generate_voiceover(plan["narration_mr"], "voice.mp3")
+  build_video(card_paths, "voice.mp3", "final_short.mp4")
 
-  overlay_card("raw1.jpg", "card1.jpg", plan["headline_card"])
-  overlay_card("raw2.jpg", "card2.jpg", plan["headline_card"])
-
-  asyncio.run(generate_voiceover(plan["narration_mr"], "voice.mp3"))
-  build_video("card1.jpg", "card2.jpg", "voice.mp3", "final_short.mp4")
-
-  desc = f"{plan['narration_mr']}\n\n#Maharashtra #MarathiNews #Shorts #Fatafat360\n(Editorial illustrations generated with AI)"
+  desc = (
+      f"{plan['narration_mr']}\n\n"
+      "#Maharashtra #MarathiNews #Shorts #Fatafat360"
+  )
 
   if dry_run:
     print("DRY_RUN enabled: rendered final_short.mp4 without uploading.")
