@@ -2,7 +2,7 @@ name: Fatafat 360 Auto Short
 
 on:
   schedule:
-    - cron: '30 1-17 * * *'
+    - cron: '*/30 1-17 * * *'
   workflow_dispatch:
 
 permissions:
