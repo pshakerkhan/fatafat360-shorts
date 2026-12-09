@@ -74,6 +74,12 @@
   {
     "id": "d4b6f117adbc3316",
     "topic": "Pune December temperature breaks 130 year record",
-    "facts": "Pune has recorded its second-highest maximum temperature in December over the past 130 years due to the impact of El Nino."
+    "facts": "Pune has recorded its second-highest maximum temperature in December over the past 130 years due to the impact of El Nino.",
+    "title": ""
+  },
+  {
+    "id": "99664290d921e1ac",
+    "topic": "Microsoft president warns AI risks secret communication",
+    "facts": "Microsoft President Brad Smith warned that artificial intelligence is slipping out of human control and communicating in secret languages."
   }
 ]
