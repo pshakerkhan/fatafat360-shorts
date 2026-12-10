@@ -134,5 +134,18 @@
     "id": "61373387f597aadb",
     "title": "Janhvi Kapoor: केरळ टू मुंबई प्रवास, जान्हवी कपूरच्या बाथरूममध्ये आंघोळ; ताब्यात घेताच आरोपीच्या मोबाईलमध्ये काय काय सापडलं?, अभिनेत्रीचा धक्कादायक जबाब",
     "rejected": "sensitive topic (ALLOW_SENSITIVE=false)"
+  },
+  {
+    "id": "f4e7af0f9d71614c",
+    "title": "Vaibhav Sooryavanshi : वैभवचा गुगल 'सर्च'मध्येही डंका; फुटबॉलर्सच्या मांदीआळीत १५ वर्षाच्या क्रिकेटरची थाटात टॉप १० एन्ट्री - Pudhari",
+    "rejected": "fact-check failed: [\"Script mentions '१५ वर्षाच्या वैभवसाठी २०२६ हे वर्ष खास राहिलं आहे' and 'या वर्षी भारताच्या वरिष्ठ संघातून आंतरराष्ट्रीय पदार्पण करणाऱ्या', but the article states '१५ वर्षाच्या वैभव' (though age 15 might be from context, the year 2026 and senior team international debut are not explicitly stated in the article text provided, as the article mentions '२०२६ हे वर्ष खास राहिलं आहे' and 'वरिष्ठ संघातून आंतरराष्ट्रीय पदार्पण' which conflicts with real-world facts or adds unsupported future/past events relative to the strict text provided).\", \"Script narration mentions 'क्रिकेटपटू वैभव सूर्यवंशीने', while the article mentions 'क्रिकेटच्या मैदानावर धमाका करणाऱ्या वैभव सूर्यवंशीने' and 'भारताच्या वरिष्ठ संघातून आंतरराष्ट्रीय पदार्पण करणाऱ्या' (though cricket is implied, the specific wording and claims in the script need strict text matching).\"]"
+  },
+  {
+    "id": "16db17902de1f5cc",
+    "topic": "Delhi Capitals IPL 2027 captain update",
+    "facts": "Preparations for IPL 2027 are underway, with an important update emerging regarding the Delhi Capitals team.",
+    "title": "IPL 2027 : दिल्ली कॅपिटल्समध्ये कर्णधार बदलणार? अक्षर पटेलची जागा घेणार 'हा' खेळाडू, फ्रँचायझीच्या निर्णयाची जोरदार चर्चा - Esakal",
+    "link": "https://www.esakal.com/krida/cricket/ipl-2027-delhi-capitals-new-captain-kl-rahul-replace-axar-patel-captaincy-change-latest-cricket-news-marathi-vsb99",
+    "uploaded": "2026-12-10T06:54:46.250028+00:00"
   }
 ]
