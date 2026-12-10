@@ -43,7 +43,7 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           # Set repo Variables (Settings > Secrets and variables > Actions > Variables) to change these
-          UPLOAD_PRIVACY: ${{ vars.UPLOAD_PRIVACY || 'private' }}
+          UPLOAD_PRIVACY: ${{ vars.UPLOAD_PRIVACY || 'public' }}
           ALLOW_SENSITIVE: ${{ vars.ALLOW_SENSITIVE || 'true' }}
           DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
         run: python pipeline.py
