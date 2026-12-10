@@ -47,8 +47,8 @@ VERIFY_MODEL = os.environ.get("VERIFY_MODEL", MODEL)
 MAX_AGE_HOURS = int(os.environ.get("MAX_AGE_HOURS", "36"))
 ALLOW_SENSITIVE = os.environ.get("ALLOW_SENSITIVE", "false").lower() == "true"
 PRIVACY = os.environ.get("UPLOAD_PRIVACY", "private").lower()
-MIN_ARTICLE_CHARS = 500
-MAX_TRIES = 3
+MIN_ARTICLE_CHARS = 300
+MAX_TRIES = 6
 
 BAD_IMAGE_TOKENS = (
     "logo", "avatar", "icon", "sprite", "placeholder", "default", "banner-ad",
@@ -203,20 +203,77 @@ def og_image(html, base_url):
     return None
 
 
-def fetch_article(url):
-    """Full article text + lead image. None if unreachable."""
-    if not url or "news.google.com" in url:
+def _resolve_url(url):
+    """Google News RSS links are redirect stubs; decode them to the real publisher URL."""
+    if not url:
         return None
+    if "news.google.com" not in url:
+        return url
     try:
-        r = requests.get(url, headers=HEADERS, timeout=20)
-        r.raise_for_status()
-        text = trafilatura.extract(
-            r.content, include_comments=False, include_tables=False, favor_precision=True
-        ) or ""
-        return {"text": text.strip()[:7000], "image": og_image(r.text, r.url)}
+        from googlenewsdecoder import gnewsdecoder
+        res = gnewsdecoder(url, interval=1)
+        if res.get("status") and res.get("decoded_url"):
+            return res["decoded_url"]
+        log(f"Google News link could not be decoded: {res}")
     except Exception as e:
-        log(f"Article fetch failed ({url}): {e}")
+        log(f"Google News decode error: {e}")
+    return None
+
+
+def _extract_text(content):
+    try:
+        return (trafilatura.extract(
+            content, include_comments=False, include_tables=False) or "").strip()
+    except Exception:
+        return ""
+
+
+def fetch_article(url):
+    """Full article text + lead image, with fallbacks. None if every attempt fails."""
+    url = _resolve_url(url)
+    if not url:
         return None
+    image, final_url, text = None, url, ""
+
+    # 1) direct fetch with browser-like headers
+    try:
+        r = requests.get(url, headers={**HEADERS, "Accept-Language": "mr-IN,mr;q=0.9,en;q=0.8"}, timeout=25)
+        log(f"Article GET {r.status_code} {len(r.content)}B {url}")
+        if r.ok:
+            final_url = r.url
+            text = _extract_text(r.content)
+            image = og_image(r.text, r.url)
+            log(f"  extracted {len(text)} chars")
+    except Exception as e:
+        log(f"Article direct fetch failed ({url}): {e}")
+
+    # 2) trafilatura's own downloader
+    if len(text) < MIN_ARTICLE_CHARS:
+        try:
+            dl = trafilatura.fetch_url(url)
+            if dl:
+                text = max(text, _extract_text(dl), key=len)
+                log(f"  trafilatura fetch -> {len(text)} chars")
+        except Exception as e:
+            log(f"  trafilatura fetch failed: {e}")
+
+    # 3) free reader proxy as last resort (bypasses many bot blocks)
+    if len(text) < MIN_ARTICLE_CHARS:
+        try:
+            jr = requests.get("https://r.jina.ai/" + url, headers={"Accept": "text/plain"}, timeout=40)
+            if jr.ok and len(jr.text) > len(text) and "<html" not in jr.text[:800].lower():
+                body = jr.text.split("Markdown Content:", 1)[-1]
+                body = re.sub(r"!?\[[^\]]*\]\([^)]*\)", " ", body)   # strip links/images
+                body = re.sub(r"[#*_>`]", " ", body)
+                body = re.sub(r"\s+", " ", body).strip()
+                text = body
+                log(f"  reader fallback -> {len(text)} chars")
+        except Exception as e:
+            log(f"  reader fallback failed: {e}")
+
+    if not text:
+        return None
+    return {"text": text[:7000], "image": image, "url": final_url}
 
 
 # ------------------------------------------------------------------- gemini
@@ -266,7 +323,7 @@ Already covered (do NOT repeat unless there is a concrete NEW development):
 Candidates:
 {json.dumps(view, ensure_ascii=False)}
 
-Choose up to 3 stories, best first. Prefer concrete, verifiable facts (decisions, results,
+Choose up to 6 stories, best first. Prefer concrete, verifiable facts (decisions, results,
 launches, figures, dates). Avoid opinion pieces, rumours, speculation, clickbait, listicles.
 Rotate across sectors. For each choice give:
  "id", "sector_mr" (short Marathi label), "is_update" (true only if it adds NEW facts to an
@@ -527,9 +584,10 @@ def pick_verified_story(candidates, history, ranked):
     by_id = {c["id"]: c for c in candidates}
     rejects = []
 
-    def reject(cand, why):
+    def reject(cand, why, permanent=True):
         log(f"REJECTED '{cand['title'][:60]}': {why}")
-        rejects.append({"id": cand["id"], "title": cand["title"], "rejected": why})
+        if permanent:  # fetch problems are transient: let the story be tried again later
+            rejects.append({"id": cand["id"], "title": cand["title"], "rejected": why})
 
     for pick in ranked:
         cand = by_id.get(pick["id"])
@@ -540,8 +598,10 @@ def pick_verified_story(candidates, history, ranked):
             continue
         art = fetch_article(cand["link"])
         if not art or len(art["text"]) < MIN_ARTICLE_CHARS:
-            reject(cand, "article text unavailable or too short")
+            got = len(art["text"]) if art else 0
+            reject(cand, f"article text unavailable or too short ({got} chars)", permanent=False)
             continue
+        cand["link"] = art.get("url") or cand["link"]
         plan = write_script(cand, art["text"], pick)
         if plan.get("insufficient") or not valid_plan(plan):
             reject(cand, "script insufficient or invalid")
