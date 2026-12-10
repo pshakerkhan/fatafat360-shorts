@@ -8,7 +8,7 @@ Flow: fresh RSS items -> Gemini ranks -> full article text (trafilatura)
 
 Env knobs (all optional):
   DRY_RUN=true            render only, no upload, no state change
-  UPLOAD_PRIVACY=private  private (default) | unlisted | public
+  UPLOAD_PRIVACY=public   public (default) | unlisted | private
   ALLOW_SENSITIVE=true    set false to skip crime/death/communal/political-allegation stories
   MAX_AGE_HOURS=36        ignore older feed items
   GEMINI_MODEL / VERIFY_MODEL
@@ -46,7 +46,7 @@ MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 VERIFY_MODEL = os.environ.get("VERIFY_MODEL", MODEL)
 MAX_AGE_HOURS = int(os.environ.get("MAX_AGE_HOURS", "36"))
 ALLOW_SENSITIVE = os.environ.get("ALLOW_SENSITIVE", "true").lower() == "true"
-PRIVACY = os.environ.get("UPLOAD_PRIVACY", "private").lower()
+PRIVACY = os.environ.get("UPLOAD_PRIVACY", "public").lower()
 MIN_ARTICLE_CHARS = 300
 MAX_TRIES = 6
 
