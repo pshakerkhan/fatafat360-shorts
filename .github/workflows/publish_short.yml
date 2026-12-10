@@ -2,15 +2,25 @@ name: Fatafat 360 Auto Short
 
 on:
   schedule:
-    - cron: '30 1-17 * * *'
+    - cron: '7 2,5,8,11,14,17 * * *'   # 6 runs/day (YouTube default quota ~6 uploads)
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Render only, do not upload'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
+concurrency:
+  group: fatafat-shorts
+  cancel-in-progress: false
+
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -19,26 +29,42 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg libraqm0 fonts-noto-core
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: pip
 
-      - name: Install dependencies
-        run: pip install --no-cache-dir --upgrade -r requirements.txt
+      - run: pip install -r requirements.txt
 
-      - name: Run Fatafat 360 Pipeline
+      - name: Run Fatafat 360 pipeline
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          # Set repo Variables (Settings > Secrets and variables > Actions > Variables) to change these
+          UPLOAD_PRIVACY: ${{ vars.UPLOAD_PRIVACY || 'private' }}
+          ALLOW_SENSITIVE: ${{ vars.ALLOW_SENSITIVE || 'false' }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
         run: python pipeline.py
 
       - name: Save deduplication state
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add state/posted_urls.json
           git diff --staged --quiet || git commit -m "chore: update posted stories"
+          git pull --rebase
           git push
+
+      - name: Keep last render + report for debugging
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: last-run
+          path: |
+            final_short.mp4
+            run_report.json
+          retention-days: 3
+          if-no-files-found: ignore
