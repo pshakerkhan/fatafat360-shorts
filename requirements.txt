@@ -4,5 +4,6 @@ edge-tts==7.4.2
 gTTS==2.5.4
 Pillow==11.1.0
 requests==2.32.3
+trafilatura>=2.0.0
 google-api-python-client==2.203.0
 google-auth-oauthlib==1.5.0
