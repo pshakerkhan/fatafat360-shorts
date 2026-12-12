@@ -329,5 +329,28 @@
     "title": "बॉडीगार्ड उलटला, थेट मालकावर गोळ्या झाडल्या; डोंबिवली गोळीबार प्रकरणातून हादरवणारी माहिती समोर",
     "link": "https://www.tv9marathi.com/maharashtra/dombivli-firing-case-update-bodyguard-pankaj-rai-accused-what-happen-actually-1827058.html",
     "uploaded": "2026-12-12T06:30:42.530046+00:00"
+  },
+  {
+    "id": "5e926fda6658752f",
+    "title": "Bhandarkar-dam-centenary:भंडारदरा धरणाच्या शताब्दीनिमित्त विशेष टपाल आवरणाचे अनावरण; मुख्यमंत्री, उपमुख्यमंत्र्यांच्या हस्ते प्रकाशन - Maharashtra Mirror",
+    "rejected": "fact-check failed: [\"The article mentions Chief Minister, Deputy Chief Minister, and Water Resources Minister Radhakrishna Vikhe-Patil, but the script states 'मुख्यमंत्री देवेंद्र फडणवीस आणि उपमुख्यमंत्री एकनाथ शिंदे' where Devendra Fadnavis is referred to as Chief Minister, which contradicts the current political roles or actual article text implying multiple dignitaries (though Devendra Fadnavis and Eknath Shinde are named in the article, their exact current designations in this context might be slightly misattributed in the script as CM/DyCM, specifically Devendra Fadnavis is named as CM in the article snippet which is factually incorrect for the current timeline, but strictly checking against the article: the article says 'मुख्यमंत्री देवेंद्र फडणवीस, उपमुख्यमंत्री एकनाथ शिंदे' - wait, the article text actually has 'मुख्यमंत्री देवेंद्र फडणवीस, उपमुख्यमंत्री एकनाथ शिंदे', which matches the script. However, let's check other facts: The script narration says 'मुख्यमंत्री देवेंद्र फडणवीस आणि उपमुख्यमंत्री एकनाथ शिंदे' which matches the article text, but the article text itself contains anachronistic/incorrect data regarding current posts. Sticking strictly to comparison between SCRIPT and ARTICLE: The article mentions 'मुख्यमंत्री देवेंद्र फडणवीस, उपमुख्यमंत्री एकनाथ शिंदे', so the script matches the article text. No discrepancy found between script and article for names and roles as stated in the article.\"]"
+  },
+  {
+    "id": "5c4e3a9102253fb8",
+    "title": "Maharashtra Housing Society Bye-Laws : पार्किंगपासून मेंटेनन्सपर्यंत 2027 पासून सगळं बदलणार; हाऊसिंग नियमात कोणते बदल लागू होणार? पाहा सविस्तर - Maharashtra Times",
+    "rejected": "fact-check failed: [\"The script mentions 'AGM च्या पद्धती बदलणार' in the key points, but the article mentions AGM (Annual General Meeting) only in the introductory paragraph as one of the things that 'may change' without providing specific details, while the narration completely omits AGM and instead talks about inheritance (वारसाहक्काबाबतचे नियम).\", \"The script's key points state that the changes will definitely apply from the 2027-28 financial year ('लागू होणार'), whereas the article states they are 'expected' to apply ('लागू होण्याची शक्यता आहे') and will be finalized in January 2027.\"]"
+  },
+  {
+    "id": "5330e6f60722c086",
+    "title": "Lonavala News | लोणावळ्यात अमली पदार्थांची तस्करी! पोलिसांची मोठी कारवाई - News18 Marathi",
+    "rejected": "script insufficient or invalid"
+  },
+  {
+    "id": "6289e4911d5d0e5d",
+    "topic": "Jalgaon District Bank President Election",
+    "facts": "The election for the president and vice-president of Jalgaon District Central Cooperative Bank is scheduled for today, with Minister Girish Mahajan leading for the president post.",
+    "title": "Jalgaon District Bank News : जळगाव जिल्हा बँकेच्या अध्यक्षपदी गिरीश महाजन की ऐनवेळी वेगळे नाव? आज फैसला होणार!",
+    "link": "https://marathi.abplive.com/news/jalgaon/jalgaon-district-bank-election-girish-mahajan-name-discussion-chairman-marathi-news-1447733",
+    "uploaded": "2026-12-12T07:30:01.912560+00:00"
   }
 ]
