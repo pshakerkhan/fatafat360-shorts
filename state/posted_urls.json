@@ -532,5 +532,23 @@
     "id": "4acf3f56e8a2ad15",
     "title": "Devendra Fadnavis : महाराष्ट्राच्या विकासासाठी केंद्राकडे मुख्यमंत्री फडणवीसांची मोठी मागणी; VIDEO बघाच",
     "rejected": "fact-check failed: [\"The script and article refer to 'मुख्यमंत्री देवेंद्र फडणवीस' (Chief Minister Devendra Fadnavis), but Devendra Fadnavis is currently the Deputy Chief Minister of Maharashtra, not the Chief Minister, according to official state positions at the time of publication.\"]"
+  },
+  {
+    "id": "5a8c8bef4c1c3ebb",
+    "title": "Maharashtra New Highways : कोकण आणि पश्चिम महाराष्ट्रासाठी २ नवे महामार्ग; ५ तासांचा प्रवास अवघ्या १ तासात? - Saam Tv",
+    "rejected": "fact-check failed: [\"Script states '९,६०० कोटी रुपयांच्या या प्रकल्पांच्या सविस्तर प्रकल्प अहवालासाठी (DPR) निविदा उघडण्यात आल्या आहेत', whereas the article states the project cost is 9,600 crore rupees ('९,६०० कोटी रुपयांच्या या प्रकल्पांच्या') and tenders are for the DPR ('सविस्तर प्रकल्प अहवालासाठी (DPR) निविदा उघडण्यात आल्या आहेत'), but in the script's key points and narration, it can be interpreted that the 9,600 crore is the cost of the DPR itself rather than the project cost.\"]"
+  },
+  {
+    "id": "4a9263dcbf1b3c4a",
+    "title": "कर्नाटकात गंभीर दुष्काळ, मुख्यमंत्री डीके शिवकुमारांनी महाराष्ट्राकडे 8 TMC पाणी मागितले; देवेंद्र फडणवीसांची पहिली प्रतिक्रिया",
+    "rejected": "fact-check failed: [\"Script mentions 'मुख्यमंत्री देवेंद्र फडणवीस' (Chief Minister Devendra Fadnavis), but the article states Devendra Fadnavis is currently 'राज्याचे मुख्यमंत्री' while contextually misattributing the current CM role in a few places or writing loosely, though Devendra Fadnavis is referred to as 'मुख्यमंत्री' in the article text. Wait, let's check another detail.\", \"Script mentions DK Shivakumar as 'कर्नाटकचे मुख्यमंत्री' (Chief Minister of Karnataka), but the article states DK Shivakumar is 'कर्नाटकचे मुख्यमंत्री डी.क. शिवकुमार' in one sentence, but he is actually the Deputy CM of Karnataka, though the article text refers to him as 'मुख्यमंत्री डी.के. शिवकुमार' twice. So the article itself has this error, making the script technically follow the article here.\", \"Let's re-verify the article: article says 'कर्नाटकात गंभीर दुष्काळ, मुख्यमंत्री डीके शिवकुमारांनी...' and 'कर्नाटकचे मुख्यमंत्री डी.क. शिवकुमार यांनी देवेंद्र फडणवीसांची भेट...'. So the article text contains the factual error of calling DK Shivakumar CM, which is reflected in the script.\"]"
+  },
+  {
+    "id": "34192c51bb28c3e8",
+    "topic": "India Gold Loan Statistics 23.3 Lakh Crore",
+    "facts": "India's gold loan data reached 23.3 lakh crore rupees, with Tamil Nadu leading and Maharashtra ranking sixth.",
+    "title": "Gold Loan : भारतातील गोल्ड लोनची आकडेवारी 23.3 लाख कोटींवर, कोणत्या राज्यातील लोक सर्वाधिक सोने तारण कर्ज घेतात? टॉप-10 मध्ये महाराष्ट्र कितव्या स्थानी?",
+    "link": "https://marathi.abplive.com/business/indias-gold-loan-market-hike-three-times-in-last-three-years-tamil-nadu-with-rs-6-9-lakh-crore-check-list-of-the-top-10-states-1448007",
+    "uploaded": "2026-12-14T15:58:37.909439+00:00"
   }
 ]
