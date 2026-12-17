@@ -2,7 +2,8 @@ name: Fatafat 360 Auto Short
 
 on:
   schedule:
-    - cron: '7 2,5,8,11,14,17 * * *'   # 6 runs/day (YouTube default quota ~6 uploads)
+    - cron: "0 0,3,6,9,12,15 * * *"
+    - cron: "30 1,4,7,10,13,16 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
