@@ -3,13 +3,16 @@ Fatafat 360 - verified Marathi news Shorts pipeline.
 
 Flow: fresh RSS items -> Gemini ranks -> full article text (trafilatura)
 -> Gemini writes script ONLY from that text -> number check + Gemini fact-check
--> real article photo (or text-first graphics, never AI images of real events)
+-> real article photos (up to 3 distinct) -> generic illustration fallback ->
+text-first graphics as the very last resort (never AI images of real events)
 -> Marathi voice -> broadcast render (news_render.py) -> QA gates -> upload.
 
 Env knobs (all optional):
   DRY_RUN=true            render only, no upload, no state change
   UPLOAD_PRIVACY=public   public (default) | unlisted | private
   ALLOW_SENSITIVE=true    set false to skip crime/death/communal/political-allegation stories
+  ALLOW_AI_FALLBACK=true  when no real photo is found, use a generic AI illustration
+                          (no people, not the event) instead of a text-only background
   MAX_AGE_HOURS=36        ignore older feed items
   GEMINI_MODEL / VERIFY_MODEL
 """
@@ -19,6 +22,7 @@ import hashlib
 import io
 import json
 import os
+import random
 import re
 import subprocess
 import time
@@ -46,14 +50,18 @@ MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 VERIFY_MODEL = os.environ.get("VERIFY_MODEL", MODEL)
 MAX_AGE_HOURS = int(os.environ.get("MAX_AGE_HOURS", "36"))
 ALLOW_SENSITIVE = os.environ.get("ALLOW_SENSITIVE", "true").lower() == "true"
+ALLOW_AI_FALLBACK = os.environ.get("ALLOW_AI_FALLBACK", "true").lower() == "true"
 PRIVACY = os.environ.get("UPLOAD_PRIVACY", "public").lower()
 MIN_ARTICLE_CHARS = 300
 MAX_TRIES = 6
 
-BAD_IMAGE_TOKENS = (
-    "logo", "avatar", "icon", "sprite", "placeholder", "default", "banner-ad",
-    "doubleclick", "googlesyndication", "1x1", "pixel", "favicon",
-    "app-store", "play-store",
+# Junk images are matched on whole path/filename tokens (so "Rubicon" or a CDN folder
+# called "default" no longer rejects a real photo). Size and flatness checks do the rest.
+BAD_IMAGE_RE = re.compile(
+    r"(doubleclick|googlesyndication|gravatar\.com|/favicon|"
+    r"(^|[/_\-.=])(logo|logos|avatar|icon|icons|sprite|placeholder|dummy|noimage|no-image|"
+    r"default-image|default_image|banner-ad|1x1|pixel|app-store|play-store)([/_\-.?=]|$))",
+    re.I,
 )
 HEADERS = {
     "User-Agent": (
@@ -122,8 +130,7 @@ def is_similar(a, b, threshold=0.55):
 def is_plausible_news_image(url):
     if not url or not url.startswith(("http://", "https://")):
         return False
-    low = url.lower()
-    return not any(tok in low for tok in BAD_IMAGE_TOKENS)
+    return not BAD_IMAGE_RE.search(url)
 
 
 def extract_entry_image(entry):
@@ -203,6 +210,55 @@ def og_image(html, base_url):
     return None
 
 
+def collect_page_images(html, base_url, limit=12):
+    """Every plausible photo URL on the page, best candidates first:
+    og/twitter image, image_src, JSON-LD images, then <img> tags (lazy-load aware)."""
+    found = []
+
+    def add(u):
+        if not u or not isinstance(u, str):
+            return
+        u = urllib.parse.urljoin(base_url, u.strip().replace("&amp;", "&"))
+        if is_plausible_news_image(u) and u not in found:
+            found.append(u)
+
+    add(og_image(html, base_url))
+    m = re.search(r'<link[^>]+rel=["\']image_src["\'][^>]+href=["\']([^"\']+)["\']', html, re.I)
+    if m:
+        add(m.group(1))
+
+    for block in re.findall(r'<script[^>]+application/ld\+json[^>]*>(.*?)</script>', html, re.I | re.S):
+        try:
+            data = json.loads(block)
+        except Exception:
+            continue
+        stack = [data]
+        while stack:
+            node = stack.pop()
+            if isinstance(node, list):
+                stack.extend(node)
+            elif isinstance(node, dict):
+                img = node.get("image") or node.get("thumbnailUrl")
+                if isinstance(img, str):
+                    add(img)
+                elif isinstance(img, list):
+                    for i in img:
+                        add(i if isinstance(i, str) else (i or {}).get("url"))
+                elif isinstance(img, dict):
+                    add(img.get("url"))
+                stack.extend(v for v in node.values() if isinstance(v, (dict, list)))
+
+    for tag in re.findall(r"<img[^>]+>", html, re.I):
+        for attr in ("data-src", "data-lazy-src", "data-original", "src"):
+            mm = re.search(rf'(?<![\w-]){attr}=["\']([^"\']+)["\']', tag, re.I)
+            if mm:
+                add(mm.group(1))
+                break
+        if len(found) >= limit:
+            break
+    return found[:limit]
+
+
 def _resolve_url(url):
     """Google News RSS links are redirect stubs; decode them to the real publisher URL."""
     if not url:
@@ -229,11 +285,11 @@ def _extract_text(content):
 
 
 def fetch_article(url):
-    """Full article text + lead image, with fallbacks. None if every attempt fails."""
+    """Full article text + photo URLs, with fallbacks. None if every attempt fails."""
     url = _resolve_url(url)
     if not url:
         return None
-    image, final_url, text = None, url, ""
+    images, final_url, text = [], url, ""
 
     # 1) direct fetch with browser-like headers
     try:
@@ -242,8 +298,8 @@ def fetch_article(url):
         if r.ok:
             final_url = r.url
             text = _extract_text(r.content)
-            image = og_image(r.text, r.url)
-            log(f"  extracted {len(text)} chars")
+            images = collect_page_images(r.text, r.url)
+            log(f"  extracted {len(text)} chars, {len(images)} image candidates")
     except Exception as e:
         log(f"Article direct fetch failed ({url}): {e}")
 
@@ -258,22 +314,31 @@ def fetch_article(url):
             log(f"  trafilatura fetch failed: {e}")
 
     # 3) free reader proxy as last resort (bypasses many bot blocks)
-    if len(text) < MIN_ARTICLE_CHARS:
+    if len(text) < MIN_ARTICLE_CHARS or not images:
         try:
             jr = requests.get("https://r.jina.ai/" + url, headers={"Accept": "text/plain"}, timeout=40)
-            if jr.ok and len(jr.text) > len(text) and "<html" not in jr.text[:800].lower():
-                body = jr.text.split("Markdown Content:", 1)[-1]
-                body = re.sub(r"!?\[[^\]]*\]\([^)]*\)", " ", body)   # strip links/images
-                body = re.sub(r"[#*_>`]", " ", body)
-                body = re.sub(r"\s+", " ", body).strip()
-                text = body
-                log(f"  reader fallback -> {len(text)} chars")
+            if jr.ok and "<html" not in jr.text[:800].lower():
+                for u in re.findall(r"!\[[^\]]*\]\((https?://[^)\s]+)", jr.text):
+                    if is_plausible_news_image(u) and u not in images:
+                        images.append(u)
+                if len(text) < MIN_ARTICLE_CHARS and len(jr.text) > len(text):
+                    body = jr.text.split("Markdown Content:", 1)[-1]
+                    body = re.sub(r"!?\[[^\]]*\]\([^)]*\)", " ", body)   # strip links/images
+                    body = re.sub(r"[#*_>`]", " ", body)
+                    body = re.sub(r"\s+", " ", body).strip()
+                    text = body
+                    log(f"  reader fallback -> {len(text)} chars")
         except Exception as e:
             log(f"  reader fallback failed: {e}")
 
     if not text:
         return None
-    return {"text": text[:7000], "image": image, "url": final_url}
+    return {
+        "text": text[:7000],
+        "image": images[0] if images else None,
+        "images": images,
+        "url": final_url,
+    }
 
 
 # ------------------------------------------------------------------- gemini
@@ -362,6 +427,10 @@ OUTPUT (Marathi, JSON only):
  "yt_title": Marathi title under 70 chars (no hashtags)
  "topic_key": 4-7 word English topic label
  "key_facts": one short English sentence with the main facts
+ "image_theme_en": English phrase, max 12 words, for a GENERIC flat illustration that fits the
+   story's sector (for example "wheat field and tractor at sunrise" or "stock market chart
+   with rupee coins"). It must contain no people, no real persons, no logos, no flags, and
+   must NOT depict the specific event or place in the article.
 """
     return gemini_json(prompt)
 
@@ -429,22 +498,47 @@ def is_flat(img):
     return sum(st.stddev) / 3.0 < 8.0
 
 
-def try_download_image(url, out_path, timeout=30):
+def _ahash(img):
+    """Tiny perceptual hash, used to skip the same photo served at two sizes."""
+    px = list(img.convert("L").resize((8, 8)).getdata())
+    avg = sum(px) / 64.0
+    return sum(1 << i for i, v in enumerate(px) if v > avg)
+
+
+def _same_image(h1, h2):
+    return bin(h1 ^ h2).count("1") <= 6
+
+
+def try_download_image(url, out_path, referer=None, timeout=25):
+    """Download + validate one photo. Raises with the reason if it is unusable."""
     if not is_plausible_news_image(url):
-        return False
-    r = requests.get(
-        url,
-        headers={"User-Agent": HEADERS["User-Agent"], "Accept": "image/avif,image/webp,image/*,*/*;q=0.8"},
-        timeout=timeout,
-    )
-    r.raise_for_status()
+        raise ValueError("url looks like a logo/icon/ad")
+    base_headers = {
+        "User-Agent": HEADERS["User-Agent"],
+        "Accept": "image/avif,image/webp,image/*,*/*;q=0.8",
+    }
+    variants = [{**base_headers, "Referer": referer}, base_headers] if referer else [base_headers]
+    r, last = None, None
+    for hdrs in variants:  # some hosts need the Referer, some reject it
+        try:
+            r = requests.get(url, headers=hdrs, timeout=timeout)
+            r.raise_for_status()
+            break
+        except requests.RequestException as e:
+            last, r = e, None
+    if r is None:
+        raise last
     if "text/html" in (r.headers.get("Content-Type") or "").lower():
         raise ValueError("HTML instead of image")
-    img = Image.open(io.BytesIO(r.content)).convert("RGB")
+    if len(r.content) < 8_000:
+        raise ValueError(f"file too small ({len(r.content)}B)")
+    img = Image.open(io.BytesIO(r.content))
+    img.load()
+    img = img.convert("RGB")
     w, h = img.size
-    if w < 500 or h < 300:
+    if w < 400 or h < 250:
         raise ValueError(f"too small ({w}x{h})")
-    if max(w / h, h / w) > 3.0:
+    if max(w / h, h / w) > 3.5:
         raise ValueError(f"extreme aspect ({w}x{h})")
     if is_flat(img):
         raise ValueError("blank/flat image")
@@ -452,38 +546,108 @@ def try_download_image(url, out_path, timeout=30):
     return True
 
 
-def prepare_scene_images(cand, art, plan):
-    """Real lead photo of THIS article, else text-first graphics. Never AI art of real events."""
+def gather_real_photos(cand, art, max_photos=3, max_tries=10):
+    """Up to 3 distinct, validated photos from this article (lead image first)."""
     urls = []
-    for u in (art or {}).get("image"), cand.get("image_url"):
+    extra = (art or {}).get("images") or []
+    for u in [(art or {}).get("image"), cand.get("image_url"), *extra]:
         if u and u not in urls:
             urls.append(u)
-    base = None
-    for u in urls:
+    referer = (art or {}).get("url") or cand.get("link")
+    saved, hashes = [], []
+    for u in urls[:max_tries]:
+        path = f"photo_{len(saved) + 1}.jpg"
         try:
-            if try_download_image(u, "photo_main.jpg"):
-                base = "photo_main.jpg"
-                log(f"Using article photo: {u}")
+            try_download_image(u, path, referer)
+            h = _ahash(Image.open(path))
+            if any(_same_image(h, o) for o in hashes):
+                log(f"Duplicate photo skipped: {u}")
+                continue
+            hashes.append(h)
+            saved.append(path)
+            log(f"Using article photo {len(saved)}: {u}")
+            if len(saved) >= max_photos:
                 break
         except Exception as e:
             log(f"Photo rejected ({u}): {e}")
+    return saved
 
+
+def make_illustrations(theme, n=3):
+    """Generic flat illustrations for the story's sector. Never depicts the real event.
+    Landscape 16:9, like a normal article photo, so the renderer lays it out the same way."""
+    theme = (theme or "").strip() or "modern news studio with abstract glowing shapes"
+    prompt = (
+        f"{theme}, flat vector illustration, bold clean colors, soft gradient background, "
+        "wide composition, no text, no letters, no people, no faces, no logos, no flags"
+    )
+    encoded = urllib.parse.quote(prompt, safe="")
+    paths = []
+    for i in range(n):
+        path = f"illus_{i + 1}.jpg"
+        for attempt in range(4):
+            seed = random.randint(1, 2_000_000_000)
+            url = (
+                f"https://image.pollinations.ai/prompt/{encoded}"
+                f"?width=1280&height=720&model=flux&seed={seed}&nologo=true"
+            )
+            try:
+                r = requests.get(url, headers={"User-Agent": HEADERS["User-Agent"]}, timeout=120)
+                ctype = r.headers.get("Content-Type", "")
+                if r.status_code == 200 and ctype.startswith("image/") and len(r.content) > 50 * 1024:
+                    img = Image.open(io.BytesIO(r.content))
+                    img.load()
+                    img = img.convert("RGB")
+                    if not is_flat(img):
+                        img.save(path, format="JPEG", quality=95)
+                        paths.append(path)
+                        log(f"Illustration {i + 1} ready (seed {seed})")
+                        break
+                log(f"Illustration attempt {attempt + 1}: HTTP {r.status_code} {ctype} {len(r.content)}B")
+            except Exception as e:
+                log(f"Illustration attempt {attempt + 1} failed: {e}")
+            time.sleep(3 * (attempt + 1))
+    return paths
+
+
+def prepare_scene_images(cand, art, plan):
+    """Returns (image_paths, source). Order: real article photos -> generic illustrations
+    -> text-first graphics. Never AI art of the real event."""
     sector = (plan.get("sector_mr") or "बातमी").strip()
-    if base:
+
+    photos = gather_real_photos(cand, art)
+    if photos:
+        REPORT["image_source"] = "article"
+        if len(photos) >= 3:
+            return photos[:3], "article"
+        if len(photos) == 2:
+            return [photos[0], photos[1], photos[0]], "article"
+        base = photos[0]
         im = Image.open(base)
         w, h = im.size
         crop = im.crop((int(w * 0.19), int(h * 0.08), int(w * 0.81), int(h * 0.70)))
-        if crop.width >= 500:
+        if crop.width >= 400:
             crop.save("photo_crop.jpg", quality=95)
-            return [base, "photo_crop.jpg", base]
-        return [base, base]
-    log("No usable article photo; using text-first graphics.")
+            return [base, "photo_crop.jpg", base], "article"
+        return [base, base, base], "article"
+
+    if ALLOW_AI_FALLBACK:
+        log("No usable article photo; generating generic illustrations.")
+        ills = make_illustrations(plan.get("image_theme_en"))
+        if ills:
+            while len(ills) < 3:
+                ills.append(ills[len(ills) % len(ills)])
+            REPORT["image_source"] = "illustration"
+            return ills[:3], "illustration"
+
+    log("No usable image at all; using text-first graphics.")
+    REPORT["image_source"] = "text"
     paths = []
     for i in range(3):
         p = f"textbg_{i + 1}.jpg"
         make_text_background(sector, p, variant=i)
         paths.append(p)
-    return paths
+    return paths, "text"
 
 
 # -------------------------------------------------------------------- voice
@@ -644,13 +808,16 @@ def main():
         log("No story passed verification; nothing published.")
         return
 
-    raw_paths = prepare_scene_images(cand, art, plan)
+    raw_paths, image_source = prepare_scene_images(cand, art, plan)
+    log(f"Scene images: {raw_paths} (source: {image_source})")
     generate_voiceover(plan["narration_mr"], "voice.mp3")
     render_news_video(plan, raw_paths, "voice.mp3", "final_short.mp4")
     qa_video("final_short.mp4")
 
+    note = "चित्र: प्रतिकात्मक (AI-निर्मित)\n\n" if image_source == "illustration" else ""
     desc = (
         f"{plan['narration_mr']}\n\n"
+        f"{note}"
         f"स्रोत: {cand['source']} — {cand['link']}\n\n"
         "#Maharashtra #MarathiNews #Shorts #Fatafat360"
     )
