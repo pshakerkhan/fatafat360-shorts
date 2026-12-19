@@ -909,5 +909,28 @@
     "title": "6,6,4,6,4,4… आधी दोन सामन्यांत बॅट शांत, तिसऱ्या सामन्यात ऋषभ पंतचं वादळ; 4 वर्षांची प्रतीक्षा संपवत ठोकलं शतक!",
     "link": "https://www.tv9marathi.com/sports/cricket-news/rishabh-pant-century-in-just-79-balls-in-vijay-hazare-trophy-sends-strong-message-for-odi-comeback-1832244.html",
     "uploaded": "2026-12-19T11:00:46.431640+00:00"
+  },
+  {
+    "id": "213f7b981d08e088",
+    "title": "Maharashtra Coal Scam: १० हजार कोटींच्या कोळसा घोटाळ्याने महाराष्ट्रात खळबळ; ११ अधिकाऱ्यांची चौकशी होणार; CM फडणवीस ॲक्शन मोडमध्ये - Pudhari",
+    "rejected": "fact-check failed: [\"SCRIPT mentions 'मुख्यमंत्री देवेंद्र फडणवीस' (Chief Minister Devendra Fadnavis), but the ARTICLE states 'मुख्यमंत्री देवेंद्र फडणवीस' in a context where Devendra Fadnavis is referred to as CM, whereas currently Eknath Shinde or someone else might be CM, but more importantly, the article actually says 'मुख्यमंत्री देवेंद्र फडणवीस' which historically is outdated or factually incorrect for the current timeline, but strictly matching the text is fine. Wait, let's look closer at the article: 'मुख्यमंत्री देवेंद्र फडणवीस'. Ah, the article does say 'मुख्यमंत्री देवेंद्र फडणवीस'. So that is supported by the article.\", \"However, the headline 'महाराष्ट्रात १० हजार कोटींचा कोळसा घोटाळा' (Rs 10,000 crore coal scam in Maharashtra) states it as a definite 'घोटाळा' (scam), whereas the ARTICLE clearly states 'तब्बल 10 हजार कोटी रुपयांचा गैरव्यवहार झाल्याचा गंभीर आरोप' (allegation of malpractices) and 'आकडे अद्याप तपाسان सिद्ध झालेले नाहीत' (figures are not yet proven in investigation). Presenting an unproven allegation as a definite scam in the headline is an exaggeration.\"]"
+  },
+  {
+    "id": "cc1b5418be933b67",
+    "title": "Nashik News : नाशिकचा ग्रामीण घरकुल उभारणीत राज्यात डंका! प्रधानमंत्री आवास योजनेत अव्वल कामगिरी, एक लाखांचा टप्पा पार",
+    "rejected": "fact-check failed: [\"Script narration states 'हा टप्पा पार करणारा नाशिक हा पहिला जिल्हा ठरला आहे' (Nashik is the first district to cross this milestone), but the article only states that Nashik holds the number one position in the state ('राज्यात अव्वल स्थान पटकावले आहे', 'पहिल्या क्रमांकावर आहे'), not that it is explicitly the 'first' to cross the milestone in terms of chronological precedence over others.\"]"
+  },
+  {
+    "id": "26f4209bfaefa6bb",
+    "title": "Nagpur Crime : घरात गांजाचे गोदाम, तब्बल ७३ किलो गांजा जप्त, आई-मुलगा फरार; दोघांनी नेमकं काय केलं? - Maharashtra Times",
+    "rejected": "fact-check failed: [\"Script states that one accused has been arrested ('एका आरोपीला अटक करण्यात आली आहे'), but the article says 'पोलिसांनी या प्रकरणात एका आरोपीला अटक केली असून, फरार मायलेकांचा शोध सुरू केला आहे' while also stating earlier 'आई चांदबानो मोहम्मद हातम आणि तिचा मुलगा मोहम्मद इमरान हे दोघेही फरार झाले आहेत'. Since both mother and son are stated as fugitive ('फरार'), the claim that an accused has been arrested contradicts or is unsupported by the detailed facts in the article.\"]"
+  },
+  {
+    "id": "b1c2446735a88b64",
+    "topic": "Shruti Marathe Google Trend Pakistan",
+    "facts": "Actress Shruti Marathe ranked third in Google trends due to her web series Pritam and Pedro.",
+    "title": "Shruti marathe: श्रुती मराठेची सातासमुद्रापार चर्चा! गुगल ट्रेंडमध्ये पटकावले तिसरे स्थान - Prahaar.in",
+    "link": "https://www.prahaar.in/2026/12/19/shruti-marathe-pritam-pedro-web-series/",
+    "uploaded": "2026-12-19T12:29:32.676394+00:00"
   }
 ]
