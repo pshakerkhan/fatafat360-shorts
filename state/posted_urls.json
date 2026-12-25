@@ -1374,5 +1374,23 @@
     "title": "Cyber Attack: बँक ऑफ महाराष्ट्रनंतर आणखी एका बँकेवर सायबर अटॅक; डिजिटल सेवा ठप्प, एकच खळबळ",
     "link": "https://www.tv9marathi.com/money/cyber-attack-on-bank-of-india-csb-sbi-life-digital-security-unauthorized-transaction-1836211.html",
     "uploaded": "2026-12-25T03:41:59.205558+00:00"
+  },
+  {
+    "id": "dabd089870ae47a7",
+    "title": "Viksit Bharat-G RAM G Scheme: दुष्काळग्रस्त महाराष्ट्राला केंद्राचा दिलासा; आता १२५ नाही, तब्बल १७५ दिवस काम मिळणार, कोणाला फायदा होणार? - Pudhari",
+    "rejected": "numbers not in article: ['125']"
+  },
+  {
+    "id": "37050780a2c66aa6",
+    "title": "ST Bus: प्रवाशांसाठी मोठी बातमी! नववर्षात एसटीचा मोठा कायापालट, ६,३०० नव्या ‘लालपरी’ रस्त्यावर उतरणार; बंद पडलेले ते मार्ग होणार सुरू - News18 Marathi",
+    "rejected": "fact-check failed: [\"The article attributes the statement and determination to transport minister and ST corporation chairman 'Pratap Sarnaik', but the script does not mention him.\"]"
+  },
+  {
+    "id": "0ecb55e83dc0368f",
+    "topic": "Nandgaon election clash court acquittal",
+    "facts": "MLA Suhas Kande and former MP Sameer Bhujbal along with eight others were acquitted by the court due to lack of evidence regarding the 2024 Nandgaon election clash.",
+    "title": "Suhas Kande vs Sameer Bhujbal : आमदार सुहास कांदे, माजी खासदार समीर भुजबळांसह आठ जणांची निर्दोष मुक्तता, नेमकं प्रकरण काय?",
+    "link": "https://marathi.abplive.com/news/politics/suhas-kande-sameer-bhujbal-nandgaon-election-case-relief-maharashtra-politics-1449025",
+    "uploaded": "2026-12-25T05:28:50.910495+00:00"
   }
 ]
