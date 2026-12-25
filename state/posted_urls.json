@@ -1400,5 +1400,23 @@
     "title": "आता ट्रॅफिक नियम मोडणं पडणार महागात! वारंवार चूक केली तर थेट ड्रायव्हिंग लायसन्सच होणार रद्द, कायद्यात आणखी कोणते बदल?",
     "link": "https://www.tv9marathi.com/automobile/repeated-traffic-violations-could-cost-you-your-driving-licence-centre-approves-major-changes-to-motor-vehicles-act-1836494.html",
     "uploaded": "2026-12-25T11:13:35.784297+00:00"
+  },
+  {
+    "id": "96fcc020158b381a",
+    "title": "EPFO Higher Pension : पेन्शनधारकांना मोठा दिलासा! 1.53 लाख लोकांना वाढीव पेन्शन जारी, इतरांची प्रतिक्षा कायम",
+    "rejected": "numbers not in article: ['53', '668']"
+  },
+  {
+    "id": "fd62d9cbe29eedfb",
+    "title": "Nashik Accident News : भरधाव डंपरने दुचाकीस्वार महिलेला चिरडलं; सतर्क नागरिकांमुळे चालक पोलिसांच्या ताब्यात, नाशिकच्या पंचवटीतील घटना",
+    "rejected": "fact-check failed: ['The script states that the 51-year-old woman died on the spot (जागीच ठार झाली), but the article states she was taken to the hospital and declared dead by doctors (त्यांना तातडीने उपचारासाठी रुग्णालयात दाखल करण्यात आले; मात्र, डॉक्टरांनी तपासून त्यांना मृत घोषित केले).']"
+  },
+  {
+    "id": "850bdbaea047f737",
+    "topic": "Ajit Pawar NCP state expansion strategy",
+    "facts": "Ajit Pawar's NCP faction is planning to contest upcoming assembly elections in Goa, Uttar Pradesh, and Punjab to expand outside Maharashtra.",
+    "title": "Maharashtra Politics : अजित पवारांची राष्ट्रवादी ‘या’ 3 राज्यांत निवडणुक लढवणार? महाराष्ट्राबाहेर पक्षविस्तार करणार - Dainik Prabhat",
+    "link": "https://www.dainikprabhat.com/ajit-pawar-ncp-to-contest-assembly-elections-goa-up-punjab-national-party-status",
+    "uploaded": "2026-12-25T12:34:07.026173+00:00"
   }
 ]
