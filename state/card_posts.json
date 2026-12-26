@@ -68,5 +68,32 @@
     "category": "जग",
     "photo_kind": "illustration",
     "uploaded": "2026-12-26T16:17:27.891116+00:00"
+  },
+  {
+    "id": "8fb6166bfa8bfaf5",
+    "title": "Gold Silver Rate : सोने चांदीच्या दरात 2026 मध्ये उच्चांक गाठल्यानंतर विक्रमी घसरण, सोनं 68000",
+    "rejected": "card text invalid: not Marathi (Devanagari) enough"
+  },
+  {
+    "id": "eaae6649b1e6ee26",
+    "title": "नाशिक : ‘मुख्यमंत्री समृद्ध पंचायतराज अभियान २.०’च्या दुसऱ्या टप्प्याचा फडणवीस यांच्या हस्ते शुभारंभ",
+    "rejected": "fact-check failed: [\"The script refers to 'मुख्यमंत्री देवेंद्र फडणवीस' (Chief Minister Devendra Fadnavis), but the article text states 'मुख्यमंत्री देवेंद्र फडणवीस' while Devendra Fadnavis is currently the Deputy Chief Minister of Maharashtra, though strictly based on the article text attributing him as 'मुख्यमंत्री', the article itself contains this inaccurate designation. However, strictly checking against the article, the article says 'मुख्यमंत्री देवेंद्र फडणवीस', making the script match the article's factual error. Wait, let's look closer at the article: 'आवाहन मुख्यमंत्री देवेंद्र फडणवीस यांनी केले.' - The article calls him Chief Minister. So the script matches the article. Let's check for any actual discrepancy: The script headline and points are fully supported by the article.\"]"
+  },
+  {
+    "id": "02ef510136710d9a",
+    "title": "१८ दिवसांत ५८ खेळांच्या स्पर्धांचा थरार; खासदार क्रीडा महोत्सवाचे नववे पर्व सज्ज!",
+    "rejected": "fact-check failed: [\"The script narration mentions '१ कोटी ३० लाख रुपयांहून अधिक पारितोषिके' (more than 1 crore 30 lakh rupees in prizes), whereas the exact figure in the article is '१ कोटी ३० लाख ८७ हजार ७४३ रुपयांची पारितोषिके' (1 crore 30 lakh 87 thousand 743 rupees). While technically close, the addition of 'हून अधिक' (more than) slightly exaggerates or generalizes the precise figure provided in the text.\"]"
+  },
+  {
+    "id": "e2ef6ce222318838",
+    "topic": "Google Inactive Account Manager Feature",
+    "facts": "Google provides an Inactive Account Manager feature to share data with trusted people after account inactivity.",
+    "title": "तुमच्यानंतर Gmail आणि Google Photos मधील डेटा कोणाला मिळणार? Google चे खास फीचर आत्ताच जाणून घ्या",
+    "link": "https://maharashtratimes.com/gadget-news/tips-tricks/who-gets-your-gmail-and-google-photos-data-after-you-know-about-google-inactive-account-manager-feature/articleshow/137056540.cms",
+    "format": "card",
+    "design": "D02",
+    "category": "देश",
+    "photo_kind": "graphic",
+    "uploaded": "2026-12-26T16:21:38.804789+00:00"
   }
 ]
