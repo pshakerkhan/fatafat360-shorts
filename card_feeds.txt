@@ -1,0 +1,31 @@
+# Fatafat 360 card feeds - Google News, Marathi edition (the pipeline decodes Google News links).
+# One URL per line; lines starting with # are ignored. Each run logs 'Feed <url>: N entries, M new'
+# so a dead feed is easy to spot in the Actions log.
+
+# Top stories and sections
+https://news.google.com/rss?hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/headlines/section/topic/NATION?hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/headlines/section/topic/SPORTS?hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/headlines/section/topic/HEALTH?hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/headlines/section/topic/WORLD?hl=mr&gl=IN&ceid=IN:mr
+
+# Maharashtra and local searches (last 24 hours): महाराष्ट्र, मुंबई, पुणे, नागपूर, नाशिक,
+# छत्रपती संभाजीनगर, शेतकरी, हवामान अंदाज, सरकारी योजना, नोकरी भरती, निकाल
+https://news.google.com/rss/search?q=%E0%A4%AE%E0%A4%B9%E0%A4%BE%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%20when%3A1d&hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/search?q=%E0%A4%AE%E0%A5%81%E0%A4%82%E0%A4%AC%E0%A4%88%20when%3A1d&hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/search?q=%E0%A4%AA%E0%A5%81%E0%A4%A3%E0%A5%87%20when%3A1d&hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/search?q=%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%AA%E0%A5%82%E0%A4%B0%20when%3A1d&hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/search?q=%E0%A4%A8%E0%A4%BE%E0%A4%B6%E0%A4%BF%E0%A4%95%20when%3A1d&hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/search?q=%E0%A4%9B%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%AA%E0%A4%A4%E0%A5%80%20%E0%A4%B8%E0%A4%82%E0%A4%AD%E0%A4%BE%E0%A4%9C%E0%A5%80%E0%A4%A8%E0%A4%97%E0%A4%B0%20when%3A1d&hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/search?q=%E0%A4%B6%E0%A5%87%E0%A4%A4%E0%A4%95%E0%A4%B0%E0%A5%80%20when%3A1d&hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/search?q=%E0%A4%B9%E0%A4%B5%E0%A4%BE%E0%A4%AE%E0%A4%BE%E0%A4%A8%20%E0%A4%85%E0%A4%82%E0%A4%A6%E0%A4%BE%E0%A4%9C%20when%3A1d&hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/search?q=%E0%A4%B8%E0%A4%B0%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%80%20%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE%20when%3A1d&hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/search?q=%E0%A4%A8%E0%A5%8B%E0%A4%95%E0%A4%B0%E0%A5%80%20%E0%A4%AD%E0%A4%B0%E0%A4%A4%E0%A5%80%20when%3A1d&hl=mr&gl=IN&ceid=IN:mr
+https://news.google.com/rss/search?q=%E0%A4%A8%E0%A4%BF%E0%A4%95%E0%A4%BE%E0%A4%B2%20when%3A1d&hl=mr&gl=IN&ceid=IN:mr
+
+# Direct publisher feed (a feed directory lists it as working; remove if it fails)
+https://www.lokmat.com/rss/sports.xml
