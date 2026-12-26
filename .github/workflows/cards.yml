@@ -2,10 +2,10 @@ name: News Cards
 
 on:
   schedule:
-    # 12 posts a day, every 1.5 hours, 05:30-22:00 IST (cron runs in UTC; IST = UTC+5:30).
-    # IST: 5:30, 7:00, 8:30, 10:00, 11:30, 13:00, 14:30, 16:00, 17:30, 19:00, 20:30, 22:00
-    - cron: "0 0,3,6,9,12,15 * * *"
-    - cron: "30 1,4,7,10,13,16 * * *"
+    # 15 posts a day, one every hour from 7:17 AM to 9:17 PM IST.
+    # Cron runs in UTC and IST = UTC+5:30, so 01:47-15:47 UTC = 07:17-21:17 IST.
+    # For a 16th post at 10:17 PM IST use hours "1-16" instead of "1-15".
+    - cron: "47 1-15 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -50,8 +50,8 @@ jobs:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          # Start private, review a few days of cards in YouTube Studio, then change to public.
-          UPLOAD_PRIVACY: private
+          # public = videos go live immediately. To pause publishing set this to private.
+          UPLOAD_PRIVACY: public
           # article = licensed Wikimedia photo, then article photos, then illustration.
           # safe    = never use publisher photos (lowest copyright risk).
           PHOTO_POLICY: article
