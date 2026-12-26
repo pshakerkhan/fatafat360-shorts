@@ -54,7 +54,7 @@ jobs:
           UPLOAD_PRIVACY: public
           # article = licensed Wikimedia photo, then article photos, then illustration.
           # safe    = never use publisher photos (lowest copyright risk).
-          PHOTO_POLICY: article
+          PHOTO_POLICY: safe
           CARD_SECONDS: "9"
           ALLOW_SENSITIVE: "false"
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
