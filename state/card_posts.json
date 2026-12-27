@@ -146,5 +146,27 @@
     "category": "महाराष्ट्र",
     "photo_kind": "graphic",
     "uploaded": "2026-12-27T06:16:17.753234+00:00"
+  },
+  {
+    "id": "b22e4f41a40dd748",
+    "title": "H-1B व्हिसामध्ये Amazon, Google आणि Infosy ची मोठी झेप! मायक्रोसॉफ्ट, मेटाला फटका",
+    "rejected": "fact-check failed: ['The script states that the new H-1B visa approval and rejection statistics are impacting IT companies and foreign employees (परदेशी कर्मचाऱ्यांवर परिणाम होत आहे), but the article does not mention any such impact or consequences of these statistics on them.']"
+  },
+  {
+    "id": "f6d4e3b82de3c748",
+    "title": "2027 Kawasaki Ninja H2 भारतात लाँच; किंमत 40.80 लाख रुपये, H2 Carbon साठी मोजावे लागणार 43.80 लाख रुपये",
+    "rejected": "card text invalid: not Marathi (Devanagari) enough"
+  },
+  {
+    "id": "c373ee635105e3f7",
+    "topic": "Pune Doppler Radar Weather System",
+    "facts": "An advanced X-band Doppler weather radar will be installed in Pune under Mission Mausam.",
+    "title": "आभाळाचा वेध आता अधिक अचूक! पुण्यात एक्स-बँड डॉप्लर रडार; अतिवृष्टी, ढगफुटी आणि शहरी पुराच्या पूर्वसूचनेला बळ",
+    "link": "https://puneprimenews.com/pune/pune-city/sky-observation-is-now-more-accurate-x-band-doppler-radar-in-pune-strengthens-forecasting-of-heavy-rain-cloudbursts-and-urban-flooding/",
+    "format": "card",
+    "design": "D09",
+    "category": "महाराष्ट्र",
+    "photo_kind": "graphic",
+    "uploaded": "2026-12-27T08:15:00.271296+00:00"
   }
 ]
