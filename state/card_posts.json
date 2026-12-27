@@ -119,5 +119,32 @@
     "category": "महाराष्ट्र",
     "photo_kind": "graphic",
     "uploaded": "2026-12-27T05:57:48.467029+00:00"
+  },
+  {
+    "id": "cbf4b87a0de2ac59",
+    "title": "Gold-Silver Price: सोने झाले स्वस्त; रविवारी दरात कमालीची घसरण, १० ग्रॅमची किंमत ऐकून सराफा बाजार गाठाल!",
+    "rejected": "article insufficient for a card"
+  },
+  {
+    "id": "35014c80c066c8c4",
+    "title": "Nashik Pune Expressway: राज्यात आणखी एक एक्सप्रेसवे,नाशिक-पुणे प्रवास होणार सुसाट;शिर्डीला जाणाऱ्या भाविकांनाही मोठा फायदा",
+    "rejected": "card text invalid: not Marathi (Devanagari) enough"
+  },
+  {
+    "id": "e321880525afb2db",
+    "title": "Maharashtra Weather Forecast: महाराष्ट्रात थंडीचा जोर ओसरणार?; २७ ते २९ डिसेंबरदरम्यान काही भागांत हलक्या पावसाचा अंदाज!",
+    "rejected": "fact-check failed: [\"The script mentions 'पश्चिम विदर्भातील काही भागांत' (some parts of western Vidarbha), but the article mentions general Vidarbha districts without specifying 'western Vidarbha' in the summary paragraph, though it lists Vidarbha districts. More importantly, the headline card and narration claim 'महाराष्ट्रात थंडी ओसरणार' (Cold will recede in Maharashtra), which is an exaggeration/extrapolation not explicitly stated in the article (the article only says 'किमान तापमानात वाढ होण्याचे संकेत आहेत' and 'रात्रीच्या तापमानात वाढ होऊ शकते').\"]"
+  },
+  {
+    "id": "fc9f530deb850ca5",
+    "topic": "Pune Metro expansion plans and deadlines",
+    "facts": "Mahametro plans to complete five new metro routes in Pune and Pimpri-Chinchwad by 2030.",
+    "title": "Pune Metro Expansion: पुणे मेट्रोचा विस्तार वेग घेणार; २०३० पर्यंत पाच नव्या मार्गिका प्रवाशांच्या सेवेत!",
+    "link": "https://pudhari.news/maharashtra/pune/pune-metro-expansion-five-new-routes-completion-deadlines-2030-sk04",
+    "format": "card",
+    "design": "D12",
+    "category": "महाराष्ट्र",
+    "photo_kind": "graphic",
+    "uploaded": "2026-12-27T06:16:17.753234+00:00"
   }
 ]
