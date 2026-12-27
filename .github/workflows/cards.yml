@@ -5,7 +5,7 @@ on:
     # 15 posts a day, one every hour from 7:17 AM to 9:17 PM IST.
     # Cron runs in UTC and IST = UTC+5:30, so 01:47-15:47 UTC = 07:17-21:17 IST.
     # For a 16th post at 10:17 PM IST use hours "1-16" instead of "1-15".
-    - cron: "47 1-15 * * *"
+    - cron: "23 1-15 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
