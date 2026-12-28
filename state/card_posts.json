@@ -192,5 +192,27 @@
     "category": "महाराष्ट्र",
     "photo_kind": "illustration",
     "uploaded": "2026-12-27T18:58:59.279524+00:00"
+  },
+  {
+    "id": "adc8aca6ca0f95a3",
+    "title": "Pimpalgaon Bazar Samiti : अविश्वास ठराव मंजूर! दिलीप बनकरांची २७ वर्षांची सत्ता संपुष्टात; गिते-कदमांची मोहीम फत्ते",
+    "rejected": "fact-check failed: [\"The article mentions 'उपमुख्यमंत्री सुनेत्रा पवार' (which is a factual error in the original article itself since Ajit Pawar holds that position, but the script repeats it), however, Sunetra Pawar is an MP, not a Deputy Chief Minister. More importantly, the script does not contain this, but let's check the script claims against the article: The script mentions 'दि दिलीप बनकर' with an extra 'दि' typo in the key points.\", \"The script states 'दि दिलीप बनकर यांच्यावर अविश्वास ठराव मंजूर' (with typo 'दि दिलीप').\", 'All main factual claims in the script (12 vs 6 votes, 27 years of power ending, Gokul Gite and Anil Kadam leading it, Pimpalgaon APMC) are supported by the article.']"
+  },
+  {
+    "id": "48a2c32d21619142",
+    "title": "OICL AO Bharti 2026: सरकारी नोकरीची सुवर्णसंधी! १ लाखापेक्षा जास्त वेतन, ओरिएंटल इन्शुरन्समध्ये ५९६ जागांसाठी भरती",
+    "rejected": "card text overflow: does not fit: इच्छुक उमेदवारांना २९ डिसेंबर २०२६ ते १२ जानेवारी "
+  },
+  {
+    "id": "c62081ea07ec0a9b",
+    "topic": "Nagpur Air Pollution AQI",
+    "facts": "Nagpur air quality index reached 319 with Ramnagar being the most polluted area.",
+    "title": "Air Pollution : उपराजधानीत प्रदूषणाची धोक्याची घंटा ,शहरातील हवेचा एक्यूआय ३१९ वर ,रामनगर परिसर सर्वाधिक प्रदूषित",
+    "link": "https://www.esakal.com/vidarbha/nagpur/nagpur-air-pollution-aqi-319-ramnagar-mahal-ambazari-civil-lines-air-quality-vss03",
+    "format": "card",
+    "design": "D08",
+    "category": "देश",
+    "photo_kind": "commons",
+    "uploaded": "2026-12-28T08:23:05.772445+00:00"
   }
 ]
